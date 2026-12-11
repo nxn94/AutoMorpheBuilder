@@ -32,7 +32,7 @@
     },
     "tv.twitch.android.app": {
       "name": "twitch",
-      "repo": "ryykitty/twitch-patched",
+      "repo": "jordanwoodson/lurk-morphe-patches",
       "branch": "main",
       "apkmirror_path": "twitch-interactive-inc/twitch-live-streaming",
       "display_name": "Twitch"
