@@ -70,6 +70,10 @@ for app_name in "${APPS[@]}"; do
   if [ -s "${first_apk%.apk}.package" ]; then
     INSTALLS_AS="$(head -n1 "${first_apk%.apk}.package" | tr -cd 'A-Za-z0-9._')"
   fi
+  CHANGELOG=""
+  if [ -s "${first_apk%.apk}.changelog.md" ]; then
+    CHANGELOG="$(<"${first_apk%.apk}.changelog.md")"
+  fi
 
   RELEASE_NOTES="$(printf '%s\n\n' \
     "${TITLE}" \
@@ -79,7 +83,7 @@ for app_name in "${APPS[@]}"; do
     "" \
     "**Patch repo versions:**" \
     "${PATCHES_SUMMARY}" \
-    "" \
+    ${CHANGELOG:+"$CHANGELOG"} \
     "## Obtainium Setup" \
     "Add source: GitHub" \
     "" \
@@ -166,6 +170,9 @@ for app_name in "${APPS[@]}"; do
      + (if $commit == "" then {} else {commit: $commit} end)' > "$provenance"
   with_retry 5 3 gh release upload "$TAG" "$provenance" --clobber
   gh release edit "$TAG" --title "$TITLE" --notes "$RELEASE_NOTES"
+  if [ -n "$CHANGELOG" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '## %s\n\n%s\n\n' "$TITLE" "$CHANGELOG" >> "$GITHUB_STEP_SUMMARY" || log_warn "Could not write patch changelog to the workflow summary."
+  fi
   log "::notice::Published release: ${TAG}"
   )
   app_status=$?

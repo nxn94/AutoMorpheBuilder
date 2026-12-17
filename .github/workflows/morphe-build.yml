@@ -537,6 +537,16 @@ jobs:
           echo "::error::Patching $APP_NAME failed (see the patch step above)."
           exit 1
 
+      - name: Collect patch changelog for ${{ matrix.name }}
+        env:
+          APP_ID: ${{ matrix.appId }}
+          PATCH_REPO: ${{ matrix.patchRepo }}
+          PATCH_TAG: ${{ matrix.patchTag }}
+          EXTRA_PATCH_TAGS: ${{ toJSON(matrix.extraTags) }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          OUTPUT_APK: ${{ steps.retry.outputs.output || steps.patch.outputs.output }}
+        run: node .github/scripts/patch-changelog.js > "$OUT_DIR/${OUTPUT_APK%.apk}.changelog.md"
+
       - name: Upload patched ${{ matrix.name }}
         # The artifact name is what create-release pattern-matches (`*-v*`).
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
@@ -545,6 +555,7 @@ jobs:
           path: |
             out/${{ steps.retry.outputs.output || steps.patch.outputs.output }}
             out/*.package
+            out/*.changelog.md
           retention-days: 3
           compression-level: 0
 

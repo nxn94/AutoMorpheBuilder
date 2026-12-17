@@ -10,7 +10,7 @@ let dir; let apks; let tools; let log;
 const stub = (name, body) => fs.writeFileSync(path.join(tools, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
 const run = () => spawnSync('bash', [script], {
   encoding: 'utf8',
-  env: { ...process.env, PATH: `${tools}${path.delimiter}${process.env.PATH}`, APKS_DIR: apks, CLI_VERSION: 'v1', REPO_VERSIONS: '{}', GH_LOG: log },
+  env: { ...process.env, PATH: `${tools}${path.delimiter}${process.env.PATH}`, APKS_DIR: apks, CLI_VERSION: 'v1', REPO_VERSIONS: '{}', GH_LOG: log, GITHUB_STEP_SUMMARY: path.join(dir, 'summary') },
 });
 
 beforeEach(() => {
@@ -35,4 +35,21 @@ test('release notes name the installed package, sanitised', () => {
 test('no line when the package is unknown', () => {
   expect(run().status).toBe(0);
   expect(fs.readFileSync(log, 'utf8')).not.toContain('Installs as');
+});
+
+test('publishes the matching APK changelog in release notes and job summary', () => {
+  const changelog = '### Patch changelog\n\n- Fix this app\n';
+  fs.writeFileSync(path.join(apks, 'bb-v2-p2.apk'), 'b');
+  fs.writeFileSync(path.join(apks, 'aa-v1-p1.changelog.md'), changelog);
+  fs.writeFileSync(path.join(apks, 'aa-v1-p0.changelog.md'), '- Old tag\n');
+  fs.writeFileSync(path.join(apks, 'bb-v2-p2.changelog.md'), '### Patch changelog\n\n- Fix the second app\n');
+  expect(run().status).toBe(0);
+  const [first, second] = fs.readFileSync(log, 'utf8').trim().split(/^release edit /m).filter(Boolean);
+  expect(first).toContain(changelog.trim());
+  expect(first).not.toMatch(/Old tag|second app/);
+  expect(second).toContain('Fix the second app');
+  expect(second).not.toContain('Fix this app');
+  const summary = fs.readFileSync(path.join(dir, 'summary'), 'utf8');
+  expect(summary).toMatch(/## aa v1-p1[^]*Fix this app[^]*## bb v2-p2[^]*Fix the second app/);
+  expect(summary).not.toContain('Old tag');
 });
