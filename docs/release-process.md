@@ -44,6 +44,12 @@ Each app gets its own GitHub Release and tag, containing that app's patched APK,
 
 Each published release and its workflow job summary include a **Patch changelog**. It links to the exact upstream patch bundle tags and includes only entries labeled for that app, including entries explicitly shared with it. Unlabeled changes are omitted unless they appear under that app's heading. Missing notes or unmatched entries are reported without blocking publication. This is the upstream bundle's changelog for the app, not a diff against the previous APK or a list of changes to enabled patches only. An extra bundle is included only when its exact tag was resolved before the build.
 
+## Optional Telegram notifications
+
+Start a DM with a bot created through [BotFather](https://t.me/BotFather). In **Settings → Secrets and variables → Actions**, add the repository secrets `TELEGRAM_BOT_TOKEN` (the bot token) and `TELEGRAM_CHAT_ID` (the numeric destination chat ID). Keep both values out of the repository and logs.
+
+Runs that publish a release or fail send one DM with the run link, release links, and app-specific changelogs. Long changelogs are shortened in Telegram; the release notes keep the existing version. Up-to-date and cancelled runs don't send a DM. If either secret is missing, notifications are disabled; a delivery error does not fail the build or release.
+
 ## Pruning (`KEEP_COUNT`)
 
 After publishing, `prune_old_releases.sh` caps each app's release history at `KEEP_COUNT` (default `2`). Releases built longest ago + their tags are deleted via `gh release delete --cleanup-tag`. A rebuild of the same version replaces that release's files but keeps its first publish date, so "newest" means last built: the `build-inputs.json` upload time (else the newest file, else the publish date). The freshly-created/-updated release is therefore always the newest of its app's set, so it survives the prune.
