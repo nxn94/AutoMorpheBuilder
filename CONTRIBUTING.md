@@ -105,7 +105,7 @@ npm ci
 # Unit tests (Jest)
 npm test
 
-# Full local gate: lint, tests, config, agent docs and generated README tables
+# Full local gate: lint, tests, config, agent docs and the generated Obtainium table
 npm run check
 
 # Lint JS (flat-config ESLint, scoped to .github/scripts/)
