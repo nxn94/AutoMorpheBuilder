@@ -42,6 +42,8 @@ The `-v` infix in the APK filename is **required** — Obtainium filters use `^y
 
 Each app gets its own GitHub Release and tag, containing that app's patched APK, `SHA256SUMS` and `build-inputs.json`. `create_release.sh` iterates over the downloaded artifacts; there is no combined multi-app release. Failed apps are not published as successful builds, while successful matrix entries can still publish.
 
+Each published release and its workflow job summary include a **Patch changelog**. It links to the exact upstream patch bundle tags and includes only entries labeled for that app, including entries explicitly shared with it. Unlabeled changes are omitted unless they appear under that app's heading. Missing notes or unmatched entries are reported without blocking publication. This is the upstream bundle's changelog for the app, not a diff against the previous APK or a list of changes to enabled patches only. An extra bundle is included only when its exact tag was resolved before the build.
+
 ## Pruning (`KEEP_COUNT`)
 
 After publishing, `prune_old_releases.sh` caps each app's release history at `KEEP_COUNT` (default `2`). Releases built longest ago + their tags are deleted via `gh release delete --cleanup-tag`. A rebuild of the same version replaces that release's files but keeps its first publish date, so "newest" means last built: the `build-inputs.json` upload time (else the newest file, else the publish date). The freshly-created/-updated release is therefore always the newest of its app's set, so it survives the prune.
