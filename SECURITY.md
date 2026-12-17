@@ -29,18 +29,18 @@ This pipeline signs patched APKs with **your** keystore (`KEYSTORE_BASE64` / `KE
 - **Never** reuse your production keystore for testing. Generate a throwaway PKCS12/JKS keystore per experiment.
 - **Never** commit keystore files. The repository's `.gitignore` blocks `*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.pem`, `*.b64`, and `morphe.jks*` for this reason — keep it that way.
 - **Rotate** your keystore if you suspect it has leaked (a leaked keystore lets an attacker sign malicious APKs that your device will trust).
-- The release step runs as `contents: write` because it creates / deletes GitHub Releases — this is the **only** step with write permission. The `check-versions` and `build` jobs are read-only.
+- In the build workflow, `create-release` has `contents: write` to publish and prune releases. `check-versions` and `build` do not have `contents: write` or access to signing secrets. The separate metadata refresh workflow can write `patches.json` and `README.md`.
 
 ## Sanitising logs
 
 Before pasting workflow logs anywhere public (issues, PRs, discussions, chat):
 
 1. Search for `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `KEYSTORE_BASE64`, `KEY_ALIAS` — replace with `<redacted>`.
-2. Strip `Authorization:`, `Bearer `, and any GitHub token prefixes.
-3. Truncate `gh release ...` output if it includes the release tarball URL with an embedded token.
+2. Remove `Authorization` headers and any token values.
+3. Strip signed delivery URLs (including release asset redirects) and private APK URLs. Keep the hostname and HTTP status if they help explain a failure.
 4. If a log contains an APKMirror session cookie, replace it with `<cookie redacted>`.
 
-The build matrix runs in `pull_request_target`-free workflows (`morphe-build.yml` is `workflow_dispatch` + `schedule` only, `ci.yml` is `pull_request` + `push` to `main`) so a malicious PR cannot exfiltrate secrets via the build graph.
+`morphe-build.yml` runs only on `workflow_dispatch` or `schedule`, not on pull requests. PR validation runs without signing secrets. Only `create-release` uses the `signing` environment.
 
 ## Out of scope
 
@@ -51,30 +51,11 @@ The following are not security issues for this repository:
 - APKMirror rate-limiting or 403s. Those are upstream operational issues.
 - Build failures covered in `docs/troubleshooting.md`.
 
-## Known test-only dependency advisory
-
-`GHSA-gcqx-w48m-w2h4` affects `deepmerge@4.3.1`, pulled in only by
-`jest-config@30.5.2`. No patched `deepmerge` version is currently available.
-Jest uses it to merge repository-owned test configuration; the APK downloader
-and build scripts do not import it or pass remote APK metadata to it.
-An attacker able to change the test configuration can already execute arbitrary
-code through tests. PR tests run without signing secrets or write permission.
-
-Dependabot alert #29 is therefore dismissed as **tolerable risk (test-only)**,
-not fixed or classified as a false positive. The package remains vulnerable, and full
-`npm audit` reports it and its Jest dependants; `npm audit --omit=dev` is clean.
-Do not downgrade Jest or disguise the vulnerable package version just to clear
-the audit. Upgrade when an upstream fix is available, and reopen the alert if
-this dependency reaches runtime code or begins merging untrusted remote input.
-
 ## Security maintenance checks
 
-The npm overrides require `minimatch >=11.0.1` (GHSA-g3hv-75wg-m249) and
-`glob >=14.0.2` (GHSA-3g3m-2fjr-6pw4). The lockfile resolves these to 11.0.5
-and 14.0.4. Both support the project's Node.js 24 runtime. Verify override
-compatibility with a clean `npm ci` and `npm run check`, including Jest test
-discovery and coverage; check both the full audit and `npm audit --omit=dev`.
-The unpatched, test-only `deepmerge` advisory above remains a separate risk.
+Use the repository's [Dependabot alerts](https://github.com/nxn94/AutoMorpheBuilder/security/dependabot) (maintainer access) for tracked findings, and run both `npm audit` and `npm audit --omit=dev` against the current lockfile. The full audit includes test and tooling dependencies; the second isolates production dependencies. Passing CI or CodeQL does not imply either audit is clean.
+
+See `package.json` for override ranges and `package-lock.json` for resolved versions. After changing either, verify with a clean `npm ci` and `npm run check` on Node.js 24 or newer.
 
 Security analysis includes tests. Bash harnesses pass checkout paths as quoted
 environment data instead of inserting them into shell source. The pin-validation

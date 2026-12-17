@@ -84,13 +84,13 @@ Each entry under `patch_repos` is one app. Remove entries to skip an app; add en
     },
     "com.sofascore.results": {
       "name": "sofascore",
-      "repo": "hoo-dles/morphe-patches",
+      "repo": "heval99/Heval-Morphe-Patches",
       "branch": "main",
       "apkmirror_path": "sofascore/soccer-scores-and-sports-livescore-sofascore"
     },
     "tv.twitch.android.app": {
       "name": "twitch",
-      "repo": "ryykitty/twitch-patched",
+      "repo": "jordanwoodson/lurk-morphe-patches",
       "branch": "main",
       "apkmirror_path": "twitch-interactive-inc/twitch-live-streaming"
     },
@@ -155,7 +155,7 @@ Each entry under `patch_repos` is one app. Remove entries to skip an app; add en
 
 Actions → **Build Morphe-patched apps** → Run workflow.
 
-Select your intended branch (normally `main`). Scheduled runs use the default branch daily at 05:15 UTC and skip apps only when APK, checksum and provenance assets are complete and match the current build inputs. Manual runs behave the same unless you tick **force**, which rebuilds everything, including existing tags. See [release identity](docs/release-process.md#build-identity-and-forced-rebuilds).
+Select your intended branch (normally `main`). Scheduled runs use the default branch daily at 05:15 UTC and skip apps only when APK, checksum and provenance assets are complete and match the current build inputs. Manual runs behave the same by default. Enter package IDs or short names in **apps** to rebuild only those apps, even if they already have a matching release. Leave **apps** blank and tick **force** to rebuild all compatible apps. See [release identity](docs/release-process.md#build-identity-and-forced-rebuilds).
 
 The workflow installs optional goopdl and tries exact-version Google Play downloads before the existing cache/APKPure/APKMirror providers. No personal Google login is needed; all fallbacks remain available. Never upload or cache `tools/goopdl-home/` (the private anonymous-authentication pool).
 
@@ -163,23 +163,13 @@ The workflow installs optional goopdl and tries exact-version Google Play downlo
 
 ## 7. Verify
 
-Per-app releases appear as `<app>-v<base-version>-<patches-version>` (e.g. `youtube-v20.44.38-v1.24.0-dev.8`). Old releases are pruned to keep the most recent 2 per app (`KEEP_COUNT` env).
+Check your fork's **Releases** tab for `<app>-v<base-version>-<patches-version>` tags. Open an app's release to find the signed APK, `SHA256SUMS`, and `build-inputs.json`. The workflow keeps the two newest releases per app by default (`KEEP_COUNT`).
 
 ---
 
 ## 8. Set up Obtainium
 
-One entry per app, same repo, different Release Tag Filter:
-
-| App | Release Tag Filter |
-|-----|--------------------|
-| YouTube | `^youtube` |
-| YouTube Music | `^ytmusic` |
-| Reddit | `^reddit` |
-| Sofascore | `^sofascore` |
-| Twitch | `^twitch` |
-| NZB360 | `^nzb360` |
-| Flightradar24 | `^flightradar24` |
+Create one Obtainium entry per app using your fork's GitHub URL. Set the Release Tag Filter to match the app's `name` in your `config.json` (for example, `^youtube` for YouTube). The [README's release list](README.md#releases--obtainium) shows the default filters; its badges track the upstream builder, not your fork.
 
 ---
 

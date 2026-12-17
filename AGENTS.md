@@ -50,7 +50,7 @@ The repo mixes hand-curated and workflow-generated content. Treat the categories
 - **Workflows**: `.github/workflows/morphe-build.yml`, `update-patches.yml`, `ci.yml`, `codeql.yml` — orchestration only.
 - **Scripts (Node.js)**: `.github/scripts/*.js` — downloaders, validators, release helpers, installer scripts.
 - **Scripts (shell pipeline)**: `.github/scripts/pipeline/*.sh` plus shared helpers in `.github/scripts/pipeline/lib/`. Each `<step>.sh` corresponds to one workflow step.
-- **Scripts (CLI orchestrators)**: `scripts/*.js` — thin entry points that wire `node_modules` (ajv etc.) into the pure logic in `.github/scripts/`. `scripts/generate-readme-tables.js` regenerates the "Tested apps" / "Releases & Obtainium" tables in `README.md` from `config.json` `patch_repos`.
+- **Scripts (CLI orchestrators)**: `scripts/*.js` — thin entry points that wire `node_modules` (ajv etc.) into the pure logic in `.github/scripts/`. `scripts/generate-readme-tables.js` regenerates the "Releases & Obtainium" table in `README.md` from `config.json` `patch_repos`.
 - **Tests**: `.github/scripts/__tests__/*.test.js` — Jest unit tests for pure helpers and CLI wrappers.
 - **Config**: `config.json`, `patches.json`, `eslint.config.js` (lints `.github/scripts/`, `src/` and `scripts/`).
 - **Docs**: `docs/{configuration,architecture,troubleshooting,release-process}.md` plus `README.md`, `SETUP.md`, `AGENTS.md`.
@@ -77,10 +77,10 @@ npm ci
 npm run lint
 npm test
 npm run validate:config
-npm run check:readme        # regenerates README tables in-memory and diffs; --check-style
+npm run check:readme        # checks the generated Releases & Obtainium table without writing
 ```
 
-`npm run generate:readme` (no flag) writes the regenerated tables back to `README.md` — run this after any change to `config.json` `patch_repos` so the "Tested apps" / "Releases & Obtainium" tables stay in sync. `update-patches.yml` does this automatically on push to main, alongside the existing patches.json sync.
+`npm run generate:readme` writes the regenerated Obtainium table to `README.md`. Run it after changing `config.json` `patch_repos`. `update-patches.yml` also regenerates it when `config.json` changes on `main` or the workflow is run manually.
 
 Shell scripts use `shellcheck -x -P SCRIPTDIR .github/scripts/pipeline/*.sh .github/scripts/pipeline/lib/*.sh scripts/*.sh`; workflow YAML uses `actionlint .github/workflows/*.yml`. CI runs `npm run check`, including the `scripts/validate-config.js` entry point (`npm run validate:config`); it catches schema and semantic errors before merge.
 

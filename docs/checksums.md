@@ -1,6 +1,6 @@
 # Tool checksums
 
-`checksums/tools.sha256` records SHA-256 digests of downloaded tools. The CI workflow verifies each downloaded tool against its expected hash and fails closed on mismatch.
+`checksums/tools.sha256` records selected tool digests. A verified digest mismatch fails the build; the behavior when no digest is available depends on the tool and source.
 
 ## Source of truth: GitHub release API
 
@@ -41,15 +41,17 @@ The verify scripts in `download_morphe_tools.sh` and `fetch_morphe_tools.sh` ext
 
 Some entries may be TODO (`# TODO(pin-aapt2)` etc.) when the value couldn't be computed at PR-creation time, or when the upstream doesn't publish a sibling hash:
 
-- `morphe-desktop.jar`: `download_morphe_tools.sh` and `fetch_morphe_tools.sh` always fall back to the `META-INF/MANIFEST.MF` `Implementation-Version` tag check. With a real SHA in the manifest, the JAR is also verified against the digest.
+- `morphe-desktop.jar`: the scripts check `Implementation-Version` against the requested tag. They verify the SHA-256 against the upstream API digest when available, or the manifest pin otherwise. If neither exists, they log that SHA-256 was not verified. Deriving patch metadata from an MPP has a stricter requirement: both the MPP and CLI must have verified upstream digests.
 - `APKEditor.jar`: pinned to `V1.4.9` with its manifest digest; update the version and digest together. This is not an opt-in hash check.
-- Per-repo `*.mpp` files: `fetch_morphe_tools.sh` resolves the per-asset digest from the GitHub release API and verifies the on-disk bytes against it on every run. A stale cache entry (e.g. one left over from before fd537df removed `restore-keys: morphe-patches-<slug>-`) fails the SHA check and the script re-downloads the correct `.mpp` and re-verifies before letting the build continue. The script falls back to "download if missing, no SHA check" only when the release API itself is unreachable. SHA changes per release tag, so per-tag pinning in `checksums/<slug>-<tag>.sha256` is not currently used.
+- Per-repo `*.mpp` files: the GitHub matrix fetch verifies against the per-asset digest when available and re-downloads on a cache mismatch. If no digest is returned, this path retains the legacy fallback without SHA verification. GitLab bundles require a registry digest, and MPP-derived metadata requires an upstream digest on either forge. Patch bundles do not use local per-tag pins.
 - `aapt2` (Android build-tools): SHA changes per SDK release. Pin via the specific SDK version (`build-tools;35.0.0`) + a commit that introduces it. `install_aapt.sh` prints the actual SHA at the end of each install with a `TODO(pin-aapt2)` note.
 - `chromium-linux.zip`: SHA changes per Playwright/Chromium release. `install_playwright.sh` prints the actual SHA at the end of each install with a `TODO(pin-chromium)` note.
 
-## Certificate fingerprint (not used)
+## Published APK signing certificate
 
 `sign_apks.sh` runs `apksigner verify` on each signed APK before publishing. This verifies the APK signature, not a configured certificate identity. The old `EXPECTED_CERT_SHA256` certificate-fingerprint comparison in the removed `sign_apk.sh` has not been re-implemented. Do not confuse signature validity or release SHA-256 checks with independently pinning the signing certificate.
+
+Stock APKs have a separate [original-signer verification step](architecture.md#signing-model) before patching.
 
 To extract the fingerprint of an existing keystore (still useful for documentation / rotation audits):
 

@@ -9,14 +9,10 @@ const {
   displayNameFor,
   buildAdditionalSettings,
   obtainiumUrlFor,
-  testedAppsRow,
   obtainiumRow,
-  buildTestedAppsTable,
   buildObtainiumTable,
-  spliceReadmeBlocks,
+  spliceObtainiumTable,
   lineDiff,
-  MARKER_TESTED_APPS_BEGIN,
-  MARKER_TESTED_APPS_END,
   MARKER_OBTAINIUM_BEGIN,
   MARKER_OBTAINIUM_END,
   OBTAINIUM_BADGE_IMG,
@@ -96,13 +92,11 @@ const REAL_CONFIG = {
 const LEGACY_YOUTUBE_ROW =
   '| YouTube | `^youtube` | <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.google.android.youtube%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fnxn94%2FAutoMorpheBuilder%2Freleases%22%2C%22author%22%3A%22nxn94%22%2C%22name%22%3A%22YouTube%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Eyoutube%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Afalse%2C%5C%22releaseTitleAsVersion%5C%22%3Afalse%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Afalse%2C%5C%22useVersionCodeAsOSVersion%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22%5C%22%2C%5C%22appAuthor%5C%22%3A%5C%22%5C%22%2C%5C%22shizukuPretendToBeGooglePlay%5C%22%3Afalse%2C%5C%22allowInsecure%5C%22%3Afalse%2C%5C%22exemptFromBackgroundUpdates%5C%22%3Afalse%2C%5C%22skipUpdateNotifications%5C%22%3Afalse%2C%5C%22about%5C%22%3A%5C%22%5C%22%2C%5C%22refreshBeforeDownload%5C%22%3Afalse%2C%5C%22includeZips%5C%22%3Afalse%2C%5C%22zippedApkFilterRegEx%5C%22%3A%5C%22%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Add to Obtainium" height="50"></a> |';
 
-const LEGACY_TESTED_ROW =
-  '| YouTube | `com.google.android.youtube` | `MorpheApp/morphe-patches` |';
+
 
 const LEGACY_OBTAINIUM_HEADER = '| App | Release Tag Filter | Add to Obtainium |';
 const LEGACY_OBTAINIUM_SEPARATOR = '|-----|--------------------|------------------|';
-const LEGACY_TESTED_HEADER = '| App | Package | Patch repo |';
-const LEGACY_TESTED_SEPARATOR = '|-----|---------|------------|';
+
 
 describe('capitalizeFirst', () => {
   test('capitalises the first letter', () => {
@@ -167,19 +161,6 @@ describe('obtainiumUrlFor', () => {
   });
 });
 
-describe('Tested apps row (golden fixture, byte-for-byte)', () => {
-  test('YouTube row matches the legacy README', () => {
-    const entry = REAL_CONFIG.patch_repos['com.google.android.youtube'];
-    expect(testedAppsRow('com.google.android.youtube', entry)).toBe(LEGACY_TESTED_ROW);
-  });
-
-  test('Mimo row matches the legacy encoding', () => {
-    const entry = REAL_CONFIG.patch_repos['com.getmimo'];
-    expect(testedAppsRow('com.getmimo', entry)).toBe(
-      '| Mimo | `com.getmimo` | `hoo-dles/morphe-patches` |',
-    );
-  });
-});
 
 describe('Obtainium row (golden fixture, byte-for-byte)', () => {
   test('YouTube row matches the legacy README', () => {
@@ -202,30 +183,6 @@ describe('Obtainium row (golden fixture, byte-for-byte)', () => {
   });
 });
 
-describe('buildTestedAppsTable — current config produces README-matching markdown', () => {
-  test('headers + all 8 app rows', () => {
-    const md = buildTestedAppsTable(REAL_CONFIG);
-    expect(md).toContain(LEGACY_TESTED_HEADER);
-    expect(md).toContain(LEGACY_TESTED_SEPARATOR);
-    const expectedRows = [
-      '| YouTube | `com.google.android.youtube` | `MorpheApp/morphe-patches` |',
-      '| YouTube Music | `com.google.android.apps.youtube.music` | `MorpheApp/morphe-patches` |',
-      '| Reddit | `com.reddit.frontpage` | `MorpheApp/morphe-patches` |',
-      '| Sofascore | `com.sofascore.results` | `heval99/morphe-patches` |',
-      '| Twitch | `tv.twitch.android.app` | `RookieEnough/De-Vanced` |',
-      '| NZB360 | `com.kevinforeman.nzb360` | `rushiranpise/morphe-patches` |',
-      '| AIDA64 | `com.finalwire.aida64` | `rushiranpise/morphe-patches` |',
-      '| Mimo | `com.getmimo` | `hoo-dles/morphe-patches` |',
-    ];
-    for (const row of expectedRows) {
-      expect(md).toContain(row);
-    }
-  });
-
-  test('contains exactly 10 newline-separated lines (header + sep + 8 rows)', () => {
-    expect(buildTestedAppsTable(REAL_CONFIG).split('\n')).toHaveLength(10);
-  });
-});
 
 describe('buildObtainiumTable — current config produces README-matching markdown', () => {
   test('all 8 Obtainium rows are present, byte-for-byte', () => {
@@ -241,57 +198,18 @@ describe('buildObtainiumTable — current config produces README-matching markdo
   });
 });
 
-describe('spliceReadmeBlocks', () => {
-  function withMarkers(testedApps, obtainium) {
-    return [
-      'intro paragraph\n',
-      '\n',
-      MARKER_TESTED_APPS_BEGIN, '\n',
-      testedApps, '\n',
-      MARKER_TESTED_APPS_END, '\n',
-      'between\n',
-      MARKER_OBTAINIUM_BEGIN, '\n',
-      obtainium, '\n',
-      MARKER_OBTAINIUM_END, '\n',
-      'epilogue\n',
-    ].join('');
-  }
+describe('spliceObtainiumTable', () => {
+  const withMarkers = (table) => `intro\n${MARKER_OBTAINIUM_BEGIN}\n${table}\n${MARKER_OBTAINIUM_END}\nepilogue\n`;
 
-  test('round-trips: splicing the current tables yields the input verbatim', () => {
-    const original = withMarkers(
-      buildTestedAppsTable(REAL_CONFIG),
-      buildObtainiumTable(REAL_CONFIG),
-    );
-    const spliced = spliceReadmeBlocks(
-      original,
-      buildTestedAppsTable(REAL_CONFIG),
-      buildObtainiumTable(REAL_CONFIG),
-    );
-    expect(spliced).toBe(original);
+  test('replaces only the table and is idempotent', () => {
+    const table = buildObtainiumTable(REAL_CONFIG);
+    const expected = withMarkers(table);
+    expect(spliceObtainiumTable(withMarkers('stale'), table)).toBe(expected);
+    expect(spliceObtainiumTable(expected, table)).toBe(expected);
   });
 
-  test('detects drift: splicing a changed table yields a different string', () => {
-    const original = withMarkers(
-      buildTestedAppsTable(REAL_CONFIG),
-      buildObtainiumTable(REAL_CONFIG),
-    );
-    const next = buildTestedAppsTable(REAL_CONFIG) + '\n'; // tiny change
-    const spliced = spliceReadmeBlocks(original, next, buildObtainiumTable(REAL_CONFIG));
-    expect(spliced).not.toBe(original);
-  });
-
-  test('throws when tested-apps marker pair is missing', () => {
-    const broken = `before\n\n${MARKER_OBTAINIUM_BEGIN}\n${buildObtainiumTable(REAL_CONFIG)}\n${MARKER_OBTAINIUM_END}\nafter`;
-    expect(() =>
-      spliceReadmeBlocks(broken, buildTestedAppsTable(REAL_CONFIG), buildObtainiumTable(REAL_CONFIG)),
-    ).toThrow(/tested-apps/);
-  });
-
-  test('throws when obtainium-table marker pair is missing', () => {
-    const broken = `before\n\n${MARKER_TESTED_APPS_BEGIN}\n${buildTestedAppsTable(REAL_CONFIG)}\n${MARKER_TESTED_APPS_END}\nafter`;
-    expect(() =>
-      spliceReadmeBlocks(broken, buildTestedAppsTable(REAL_CONFIG), buildObtainiumTable(REAL_CONFIG)),
-    ).toThrow(/obtainium-table/);
+  test.each(['no markers', MARKER_OBTAINIUM_BEGIN, MARKER_OBTAINIUM_END])('rejects an incomplete block: %s', (readme) => {
+    expect(() => spliceObtainiumTable(readme, 'table')).toThrow(/obtainium-table/);
   });
 });
 
@@ -325,6 +243,11 @@ describe('CLI integration --check mode', () => {
     );
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(/up to date/);
+    const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+    expect(readme.match(/^## .+$/gm).slice(0, 3)).toEqual([
+      '## Browser configuration UI', '## Releases & Obtainium', '## Workflows',
+    ]);
+    expect(/Tested apps|AUTOGENERATED: tested-apps/.test(readme)).toBe(false);
   });
 
   test('non-check mode regenerates the README byte-identically (idempotent)', () => {

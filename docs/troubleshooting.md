@@ -117,6 +117,10 @@ A missing release, malformed JSON/schema, HTTP 401/403/429, exhausted transport 
 
 For generated metadata, `No compatible version for enabled patches` means the enabled/default patch intersection is empty, or every selected patch is unrestricted without an exact `pin_version`. Check explicit opt-ins and exclusions in `patches.json`. Experimental-only compatibility is not unrestricted and never supplies an auto-selected version. Full version suffixes must be preserved through every phase.
 
+## `morphe-desktop.jar not found` during `check-versions`
+
+Check the tool-download step before the compatibility probe. If the download logged repeated HTTP errors from `release-assets.githubusercontent.com` (for example, HTTP 618), the missing JAR is a downstream symptom, not evidence that the CLI is incompatible with the patch bundle. Confirm that the selected upstream tag still publishes a `morphe-desktop-*-all.jar`, then retry the failed job once the asset is reachable. Keep digest checks enabled and redact signed asset URLs from shared logs.
+
 ## `java.lang.NoSuchMethodError: ...BytecodePatchBuilder.extendWithAll(Supplier)` during `list-versions`
 
 **Symptom:** the `Compat probe` step fails with a `NoSuchMethodError`, `NoClassDefFoundError`, `IncompatibleClassChangeError`, `VerifyError`, or `LinkageError` referencing a morphe-patcher class.

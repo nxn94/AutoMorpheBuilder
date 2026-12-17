@@ -258,7 +258,7 @@ The lowest Android the patches support. A store can serve a build for an older A
 | Required | no |
 | Example | `"YouTube Music"` |
 
-Human-readable name rendered in `README.md`'s **Tested apps** / **Releases & Obtainium** tables and embedded in the Obtainium deep-link's `name` field. The `name` field is a build slug baked into release tags; set `display_name` explicitly for labels such as YouTube Music, NZB360 and Flightradar24.
+Human-readable name rendered in the README's **Releases & Obtainium** table and embedded in the Obtainium deep-link's `name` field. The `name` field is a build slug baked into release tags; set `display_name` explicitly for labels such as YouTube Music, NZB360 and Flightradar24.
 
 When `display_name` is omitted, the generator falls back to a capitalised `name` (so `nzb360` renders as `Nzb360` if no `display_name` is set). The field stays optional so adding a new app entry never blocks on picking a pretty name.
 
@@ -346,8 +346,8 @@ The authoritative complete file (including optional `display_name` labels) is [`
     "com.google.android.youtube":                { "name": "youtube", "repo": "MorpheApp/morphe-patches",     "branch": "dev",  "apkmirror_path": "google-inc/youtube" },
     "com.google.android.apps.youtube.music":     { "name": "ytmusic", "repo": "MorpheApp/morphe-patches",     "branch": "main", "apkmirror_path": "google-inc/youtube-music" },
     "com.reddit.frontpage":                      { "name": "reddit",  "repo": "MorpheApp/morphe-patches",     "branch": "main", "apkmirror_path": "redditinc/reddit" },
-    "com.sofascore.results":                     { "name": "sofascore","repo": "hoo-dles/morphe-patches",    "branch": "main", "apkmirror_path": "sofascore/soccer-scores-and-sports-livescore-sofascore" },
-    "tv.twitch.android.app":                     { "name": "twitch",  "repo": "ryykitty/twitch-patched",       "branch": "main", "apkmirror_path": "twitch-interactive-inc/twitch-live-streaming" },
+    "com.sofascore.results":                     { "name": "sofascore","repo": "heval99/Heval-Morphe-Patches", "branch": "main", "apkmirror_path": "sofascore/soccer-scores-and-sports-livescore-sofascore" },
+    "tv.twitch.android.app":                     { "name": "twitch",  "repo": "jordanwoodson/lurk-morphe-patches", "branch": "main", "apkmirror_path": "twitch-interactive-inc/twitch-live-streaming" },
     "com.kevinforeman.nzb360":                   { "name": "nzb360",  "repo": "rushiranpise/morphe-patches",  "branch": "main", "apkmirror_path": "kevin-foreman/nzb360",          "pin_patch_tag": "v1.18.3" },
     "com.flightradar24free":                     { "name": "flightradar24", "repo": "rushiranpise/morphe-patches", "branch": "main", "apkmirror_path": "flightradar24-ab/flightradar24-flight-tracker-2" }
   },
