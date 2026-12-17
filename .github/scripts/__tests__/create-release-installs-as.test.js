@@ -37,8 +37,10 @@ test('no line when the package is unknown', () => {
   expect(fs.readFileSync(log, 'utf8')).not.toContain('Installs as');
 });
 
-test('publishes the matching APK changelog in release notes and job summary', () => {
+test('publishes the matching APK changelog in release notes without changing the job summary', () => {
   const changelog = '### Patch changelog\n\n- Fix this app\n';
+  const summaryPath = path.join(dir, 'summary');
+  fs.writeFileSync(summaryPath, 'Existing workflow summary\n');
   fs.writeFileSync(path.join(apks, 'bb-v2-p2.apk'), 'b');
   fs.writeFileSync(path.join(apks, 'aa-v1-p1.changelog.md'), changelog);
   fs.writeFileSync(path.join(apks, 'aa-v1-p0.changelog.md'), '- Old tag\n');
@@ -49,9 +51,7 @@ test('publishes the matching APK changelog in release notes and job summary', ()
   expect(first).not.toMatch(/Old tag|second app/);
   expect(second).toContain('Fix the second app');
   expect(second).not.toContain('Fix this app');
-  const summary = fs.readFileSync(path.join(dir, 'summary'), 'utf8');
-  expect(summary).toMatch(/## aa v1-p1[^]*Fix this app[^]*## bb v2-p2[^]*Fix the second app/);
-  expect(summary).not.toContain('Old tag');
+  expect(fs.readFileSync(summaryPath, 'utf8')).toBe('Existing workflow summary\n');
   expect(fs.readFileSync(path.join(dir, 'published'), 'utf8')).toBe('aa-v1-p1\nbb-v2-p2\n');
 });
 

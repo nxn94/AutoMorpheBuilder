@@ -173,9 +173,6 @@ for app_name in "${APPS[@]}"; do
   if [ -n "${PUBLISHED_TAGS_FILE:-}" ]; then
     printf '%s\n' "$TAG" >> "$PUBLISHED_TAGS_FILE" || log_warn "Could not record published release for notifications."
   fi
-  if [ -n "$CHANGELOG" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    printf '## %s\n\n%s\n\n' "$TITLE" "$CHANGELOG" >> "$GITHUB_STEP_SUMMARY" || log_warn "Could not write patch changelog to the workflow summary."
-  fi
   log "::notice::Published release: ${TAG}"
   )
   app_status=$?

@@ -42,7 +42,7 @@ The `-v` infix in the APK filename is **required** — Obtainium filters use `^y
 
 Each app gets its own GitHub Release and tag, containing that app's patched APK, `SHA256SUMS` and `build-inputs.json`. `create_release.sh` iterates over the downloaded artifacts; there is no combined multi-app release. Failed apps are not published as successful builds, while successful matrix entries can still publish.
 
-Each published release and its workflow job summary include a **Patch changelog**. It links to the exact upstream patch bundle tags and includes only entries labeled for that app, including entries explicitly shared with it. Unlabeled changes are omitted unless they appear under that app's heading. Missing notes or unmatched entries are reported without blocking publication. This is the upstream bundle's changelog for the app, not a diff against the previous APK or a list of changes to enabled patches only. An extra bundle is included only when its exact tag was resolved before the build.
+Each published release includes a **Patch changelog**. It links to the exact upstream patch bundle tags and includes only entries labeled for that app, including entries explicitly shared with it. Unlabeled changes are omitted unless they appear under that app's heading. Missing notes or unmatched entries are reported without blocking publication. This is the upstream bundle's changelog for the app, not a diff against the previous APK or a list of changes to enabled patches only. An extra bundle is included only when its exact tag was resolved before the build.
 
 ## Optional Telegram notifications
 
