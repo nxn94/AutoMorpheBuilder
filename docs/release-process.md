@@ -48,7 +48,14 @@ Each published release includes a **Patch changelog**. It links to the exact ups
 
 Start a DM with a bot created through [BotFather](https://t.me/BotFather). In **Settings → Secrets and variables → Actions**, add the repository secrets `TELEGRAM_BOT_TOKEN` (the bot token) and `TELEGRAM_CHAT_ID` (the numeric destination chat ID). Keep both values out of the repository and logs.
 
-Runs that publish a release or fail send one DM with the run link, release links, and app-specific changelogs. Long changelogs are shortened in Telegram; the release notes keep the existing version. Up-to-date and cancelled runs don't send a DM. If either secret is missing, notifications are disabled; a delivery error does not fail the build or release.
+The **Send Telegram run digest** step runs after build and publishing finish. It sends a notification when the run publishes a release or reports a failure. Up-to-date and cancelled runs stay quiet. If either secret is missing, notifications are disabled; delivery errors do not fail the build or release.
+
+Set [`telegram_changelog`](configuration.md#telegram_changelog) in `config.json`:
+
+- `"summary"` (also used when the setting is omitted): one overview with the run link, published releases, and app-specific previews that fit in a single message.
+- `"full"`: the overview first, then the complete **Patch changelog** section from each published release. Long sections are split into messages of at most 4,096 characters, with the release link repeated in each part. Messages are sent in order with a short interval between sends. A run with no published releases sends only the failure overview.
+
+Full mode sends the changelog as published, not the entire upstream changelog or the rest of the release body. Patch changelogs are not copied to the Actions workflow summary.
 
 ## Pruning (`KEEP_COUNT`)
 

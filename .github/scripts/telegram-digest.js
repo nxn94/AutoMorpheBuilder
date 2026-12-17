@@ -1,6 +1,8 @@
 'use strict';
 
 const { execFile } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+const { setTimeout: sleep } = require('node:timers/promises');
 const { promisify } = require('node:util');
 
 const exec = promisify(execFile);
@@ -12,14 +14,61 @@ async function releaseNotes(tag) {
   return stdout;
 }
 
-function changelogEntries(body) {
+function changelogSection(body) {
   const [, changelog = ''] = body.split(/^### Patch changelog\s*$/m, 2);
-  return changelog.split(/^## /m, 1)[0].split(/\r?\n/).filter((line) => line.startsWith('- '))
-    .map((line) => line.replace(/\\([\\*_[\]~#])/g, '$1')
-      .replace(/&(amp|lt|gt|#64);/g, (entity) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&#64;': '@' })[entity]));
+  return changelog.split(/^## /m, 1)[0].trim();
 }
 
-async function sendDigest(env, loadNotes = releaseNotes, post = fetch) {
+function changelogPreview(section, budget) {
+  if (section === null) return budget >= 23 ? '\nChangelog unavailable.' : '';
+  const entries = section.split(/\r?\n/).filter((line) => line.startsWith('- '))
+    .map((line) => line.replace(/\\([\\*_[\]~#])/g, '$1')
+      .replace(/&(amp|lt|gt|#64);/g, (entity) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&#64;': '@' })[entity]));
+  if (!entries.length) return budget >= 35 ? '\nNo app-specific changelog entries.' : '';
+  const suffix = '\n… Full changelog in release notes.';
+  let preview = '';
+  for (const entry of entries) {
+    if (preview.length + entry.length + 1 + suffix.length > budget) {
+      if (budget < suffix.length) return '';
+      if (!preview && budget > suffix.length + 1) {
+        preview = `\n${entry.slice(0, budget - suffix.length - 1).replace(/[\uD800-\uDBFF]$/u, '')}`;
+      }
+      return preview + suffix;
+    }
+    preview += `\n${entry}`;
+  }
+  return preview;
+}
+
+function* splitChangelog(header, section) {
+  const capacity = TELEGRAM_LIMIT - header.length;
+  if (capacity < 2) throw new Error('Telegram release header is too long.');
+  while (section.length > capacity) {
+    // Prefer a line break. Oversized lines still fit without splitting a surrogate pair.
+    const newline = section.lastIndexOf('\n', capacity - 1);
+    let cut = newline >= 0 ? newline + 1 : capacity;
+    if (/[\uD800-\uDBFF]/u.test(section[cut - 1])) cut--;
+    yield header + section.slice(0, cut);
+    section = section.slice(cut);
+  }
+  if (section) yield header + section;
+}
+
+async function postMessage(post, token, chatId, text) {
+  try {
+    const response = await post(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    if (response.ok && (await response.json()).ok === true) return;
+  } catch {
+    // Transport errors can contain the token-bearing URL. Never log them.
+  }
+  throw new Error('Telegram delivery failed.');
+}
+
+async function sendDigest(env, loadNotes = releaseNotes, post = fetch, pause = sleep) {
   const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chatId } = env;
   if (!token || !chatId) return;
   if (!/^\d+:[\w-]+$/.test(token) || !/^-?\d+$/.test(chatId)) throw new Error('Invalid Telegram credentials.');
@@ -42,52 +91,41 @@ async function sendDigest(env, loadNotes = releaseNotes, post = fetch) {
 
   const releaseHeaders = tags.map((tag) => `${tag}\n${repo}/releases/tag/${encodeURIComponent(tag)}`);
   const summary = header.join('\n');
-  const remaining = TELEGRAM_LIMIT - [summary, ...releaseHeaders].join('\n\n').length;
-  let text;
-  if (remaining < 0) {
-    text = `${header.slice(0, 3).join('\n')}\nSee the workflow run for full release details.`;
-  } else {
-    const budget = tags.length ? Math.floor(remaining / tags.length) : 0;
-    const previews = await Promise.all(tags.map(async (tag) => {
-      const suffix = '\n… Full changelog in release notes.';
-      try {
-        const entries = changelogEntries(await loadNotes(tag));
-        if (!entries.length) return budget >= 34 ? '\nNo app-specific changelog entries.' : '';
-        let preview = '';
-        for (const entry of entries) {
-          if (preview.length + entry.length + 1 + suffix.length > budget) {
-            if (budget < suffix.length) return '';
-            if (!preview && budget > suffix.length + 1) {
-              preview = `\n${entry.slice(0, budget - suffix.length - 1).replace(/[\uD800-\uDBFF]$/u, '')}`;
-            }
-            return preview + suffix;
-          }
-          preview += `\n${entry}`;
-        }
-        return preview;
-      } catch {
-        return budget >= 22 ? '\nChangelog unavailable.' : '';
+  const overview = [summary, ...releaseHeaders].join('\n\n');
+  const remaining = TELEGRAM_LIMIT - overview.length;
+  const fallback = `${header.slice(0, 3).join('\n')}\nSee the workflow run for full release details.`;
+  const mode = env.CONFIG_FILE && JSON.parse(readFileSync(env.CONFIG_FILE, 'utf8')).telegram_changelog;
+  const send = (text) => postMessage(post, token, chatId, text);
+  const sections = () => Promise.all(tags.map(async (tag) => {
+    try {
+      return changelogSection(await loadNotes(tag));
+    } catch {
+      return null;
+    }
+  }));
+
+  if (mode === 'full') {
+    await send(remaining < 0 ? fallback : overview);
+    for (const [i, section] of (await sections()).entries()) {
+      const notes = section === null ? 'Changelog unavailable.' : section || 'No app-specific changelog entries.';
+      for (const part of splitChangelog(`${releaseHeaders[i]}\n\n`, notes)) {
+        // Stay under Telegram's 20 messages/minute limit for groups too.
+        await pause(3100);
+        await send(part);
       }
-    }));
-    text = [summary, ...releaseHeaders.map((line, i) => line + previews[i])].join('\n\n');
+    }
+    return;
   }
 
-  try {
-    const response = await post(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
-      redirect: 'error', signal: AbortSignal.timeout(10000),
-    });
-    if (response.ok && (await response.json()).ok === true) return;
-  } catch {
-    // Transport errors can contain the token-bearing URL. Never log them.
-  }
-  throw new Error('Telegram delivery failed.');
+  if (remaining < 0) return send(fallback);
+  const budget = tags.length ? Math.floor(remaining / tags.length) : 0;
+  const previews = (await sections()).map((section) => changelogPreview(section, budget));
+  await send([summary, ...releaseHeaders.map((line, i) => line + previews[i])].join('\n\n'));
 }
 
 if (require.main === module) {
   sendDigest(process.env).catch(() => {
-    console.log('::warning::Could not send Telegram run digest. Check the bot token, chat ID and bot access.');
+    console.log('::warning::Could not finish sending the Telegram run digest. Check the bot token, chat ID and bot access.');
   });
 }
 

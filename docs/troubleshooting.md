@@ -8,6 +8,8 @@ This document mirrors and expands the "Common failures" section of `AGENTS.md`. 
 
 If a failure you see is not listed here, capture a redacted workflow log and file an issue with the `bug-report.yml` template.
 
+**Missing or incomplete Telegram notification:** Check the `notify-telegram` job and its **Send Telegram run digest** step. Up-to-date and cancelled runs are intentionally quiet. Verify both repository Actions secrets and that the bot can message the destination. If you got previews but no follow-up messages, check that the run's `config.json` sets `"telegram_changelog": "full"` and that the run published a release. If delivery stops partway through, the full published changelogs are still in GitHub Releases. Don't share the bot token in logs or issues.
+
 ## Google Play exact-version lookup fails
 
 **Symptom:** `[goopdl] ...; trying existing sources`, an unavailable optional downloader, or a rejected package/version/ABI.

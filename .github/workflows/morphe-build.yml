@@ -684,7 +684,7 @@ jobs:
         contains(needs.*.result, 'failure')
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     continue-on-error: true
     permissions:
       contents: read
@@ -694,6 +694,7 @@ jobs:
           persist-credentials: false
       - name: Send Telegram run digest
         env:
+          CONFIG_FILE: config.json
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}

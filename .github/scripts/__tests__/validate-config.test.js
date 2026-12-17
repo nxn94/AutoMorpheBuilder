@@ -89,6 +89,15 @@ describe('validateConfig — happy path', () => {
     ).toEqual([]);
   });
 
+  test.each(['summary', 'full'])('accepts telegram_changelog = %s without warnings for the field', (mode) => {
+    expect(validateConfig({ ...validConfig(), telegram_changelog: mode })
+      .filter(({ message }) => message.includes('telegram_changelog'))).toEqual([]);
+  });
+
+  test.each(['compact', true, null])('rejects invalid telegram_changelog = %s', (mode) => {
+    expect(hasError(validateConfig({ ...validConfig(), telegram_changelog: mode }), 'telegram_changelog')).toBe(true);
+  });
+
   test('cli.branch = "dev" is allowed', () => {
     expect(
       validateConfig({ ...validConfig(), cli: { repo: 'MorpheApp/morphe-desktop', branch: 'dev' } })

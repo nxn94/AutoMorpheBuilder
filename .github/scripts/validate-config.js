@@ -52,6 +52,7 @@ const KNOWN_ABIS = new Set([
 const KNOWN_TOP_LEVEL = new Set([
   'preferred_arch',
   'auto_update_urls',
+  'telegram_changelog',
   'honor_patch_opt_ins',
   'patch_repos',
   'cli',
@@ -175,6 +176,10 @@ function validateConfig(config) {
       appId: null,
       message: `auto_update_urls must be a boolean (got ${typeof config.auto_update_urls}).`,
     });
+  }
+
+  if ('telegram_changelog' in config && !['summary', 'full'].includes(config.telegram_changelog)) {
+    issues.push({ level: 'error', appId: null, message: 'telegram_changelog must be "summary" or "full".' });
   }
 
   if ('honor_patch_opt_ins' in config && typeof config.honor_patch_opt_ins !== 'boolean') {

@@ -52,6 +52,7 @@ flowchart TD
     D1 --> DS[Install build-tools, align, sign and verify<br/>sign_apks.sh]
     DS --> D2[Publish per-app releases<br/>create_release.sh<br/>tag = name-v apk -v patches]
     D2 --> D3[Prune old releases per app<br/>prune_old_releases.sh<br/>keep KEEP_COUNT = 2 by default]
+    D3 --> T[notify-telegram job<br/>read-only; optional]
 
     style B6 stroke-dasharray: 4 4
     style C4 stroke-dasharray: 4 4
@@ -137,6 +138,10 @@ Depends on `check-versions` and `build`; publishes successful matrix artifacts e
 | Install build-tools and sign APKs | `install_aapt.sh` provides `zipalign` and `apksigner`; `sign_apks.sh` aligns when needed, signs with the release keystore, and verifies each output before publication. Any failure stops the job. |
 | Publish per-app releases | `create_release.sh` creates or updates one GitHub Release per app, tag `<name>-v<base-version>-<patches-version>`, containing that app's APK, `SHA256SUMS` and `build-inputs.json`. |
 | Prune old releases | `prune_old_releases.sh` caps each app's release history at `KEEP_COUNT` (default `2`) by `gh release delete --cleanup-tag` on the oldest beyond the window. Failures on a single tag (race / already gone) are warnings only. |
+
+### `notify-telegram`
+
+Runs after version checks, compatibility reporting, builds, and release publishing finish or are skipped. It uses exact published tags from `create-release` to read app-specific notes and compares the build plan to what published. `config.json` selects a single overview or an overview followed by full per-app changelogs. The credentials are scoped to the sending step; this job cannot publish or change releases. See [Telegram setup](release-process.md#optional-telegram-notifications).
 
 ## Source layout
 

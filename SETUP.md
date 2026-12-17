@@ -52,6 +52,8 @@ Repo → Settings → Secrets and variables → Actions.
 | `KEY_PASSWORD` | no | Only if the key entry password differs from `KEYSTORE_PASSWORD`. Set for keystores where the store and key passwords were generated separately. |
 | `APKMIRROR_API_USER` | no | Enables the optional APKMirror-API provider; browser fallback remains available. Set as a repository secret: the `build` job does not use the `signing` environment |
 | `APKMIRROR_API_PASS` | no | APKMirror-API password |
+| `TELEGRAM_BOT_TOKEN` | no | Bot token for [optional Telegram notifications](docs/release-process.md#optional-telegram-notifications) |
+| `TELEGRAM_CHAT_ID` | no | Numeric destination chat ID; notifications require both Telegram secrets |
 
 ---
 
@@ -63,6 +65,7 @@ Each entry under `patch_repos` is one app. Remove entries to skip an app; add en
 {
   "preferred_arch": "arm64-v8a",
   "auto_update_urls": true,
+  "telegram_changelog": "full",
   "patch_repos": {
     "com.google.android.youtube": {
       "name": "youtube",
