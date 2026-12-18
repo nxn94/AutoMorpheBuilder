@@ -35,8 +35,7 @@
  */
 
 const REPO = 'nxn94/AutoMorpheBuilder';
-const REPO_RELEASES_URL = `https://github.com/${REPO}/releases`;
-const REPO_AUTHOR = 'nxn94';
+const REPO_AUTHOR = REPO.split('/')[0];
 const OBTAINIUM_BADGE_IMG =
   'https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png';
 
@@ -101,13 +100,13 @@ function buildAdditionalSettings(name) {
  * Build the Obtainium deep-link for one app.
  * Returns the FULL URL ready to drop into an `<a href="...">`.
  */
-function obtainiumUrlFor(packageId, name, displayName) {
+function obtainiumUrlFor(packageId, name, displayName, repository = REPO) {
   const settings = buildAdditionalSettings(name);
   const settingsStr = JSON.stringify(settings);
   const outer = {
     id: packageId,
-    url: REPO_RELEASES_URL,
-    author: REPO_AUTHOR,
+    url: `https://github.com/${repository}/releases`,
+    author: repository.split('/')[0],
     name: displayName,
     preferredApkIndex: 0,
     additionalSettings: settingsStr,
@@ -119,9 +118,9 @@ function obtainiumUrlFor(packageId, name, displayName) {
 
 
 /** Format one row of the Obtainium table. */
-function obtainiumRow(packageId, entry) {
+function obtainiumRow(packageId, entry, repository) {
   const displayName = displayNameFor(entry);
-  const url = obtainiumUrlFor(packageId, entry.name, displayName);
+  const url = obtainiumUrlFor(packageId, entry.name, displayName, repository);
   const linkHtml = `<a href="${url}"><img src="${OBTAINIUM_BADGE_IMG}" alt="Add to Obtainium" height="50"></a>`;
   return `| ${displayName} | \`^${entry.name}\` | ${linkHtml} |`;
 }
@@ -130,11 +129,11 @@ function obtainiumRow(packageId, entry) {
 /**
  * Build the full "Releases & Obtainium" markdown block.
  */
-function buildObtainiumTable(config) {
+function buildObtainiumTable(config, repository) {
   const appIds = Object.keys(config.patch_repos || {});
   const header = '| App | Release Tag Filter | Add to Obtainium |';
   const separator = '|-----|--------------------|------------------|';
-  const body = appIds.map((id) => obtainiumRow(id, config.patch_repos[id]));
+  const body = appIds.map((id) => obtainiumRow(id, config.patch_repos[id], repository));
   return [header, separator, ...body].join('\n');
 }
 
@@ -197,7 +196,6 @@ module.exports = {
   MARKER_OBTAINIUM_BEGIN,
   MARKER_OBTAINIUM_END,
   REPO,
-  REPO_RELEASES_URL,
   REPO_AUTHOR,
   OBTAINIUM_BADGE_IMG,
 };

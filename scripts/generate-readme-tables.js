@@ -27,6 +27,8 @@ const {
   buildObtainiumTable,
   spliceObtainiumTable,
   lineDiff,
+  MARKER_OBTAINIUM_BEGIN,
+  REPO,
 } = require('../.github/scripts/generate-readme-tables.js');
 
 function readJson(filePath) {
@@ -43,7 +45,16 @@ function main() {
   const config = readJson(configPath);
   const readme = fs.readFileSync(readmePath, 'utf8');
 
-  const next = spliceObtainiumTable(readme, buildObtainiumTable(config));
+  // Check the source recorded in the README, not the CI event's repository:
+  // a fork starts with an upstream README and PRs can run in another repo.
+  const recorded = readme.split(`${MARKER_OBTAINIUM_BEGIN}\n`)[1]
+    ?.match(/^\[Browse published releases\]\(https:\/\/github\.com\/([^\n)]+)\/releases\)/)?.[1];
+  const repository = (!checkOnly && process.env.GITHUB_REPOSITORY) || recorded || REPO;
+  if (!/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository)) {
+    throw new Error('Expected a GitHub repository in owner/name format.');
+  }
+  const releases = `[Browse published releases](https://github.com/${repository}/releases) from \`${repository}\`.`;
+  const next = spliceObtainiumTable(readme, `${releases}\n\n${buildObtainiumTable(config, repository)}`);
 
   if (checkOnly) {
     if (next === readme) {
