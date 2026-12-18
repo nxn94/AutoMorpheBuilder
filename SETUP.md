@@ -1,199 +1,136 @@
-# Setup Guide
+# Set up AutoMorpheBuilder on GitHub
 
-Forking for personal use is encouraged. Most customizations are edits to `config.json` and `patches.json` — no workflow changes needed.
+Follow this guide if you want to build and sign your own patched Android apps. If you only want to install an existing build, start with [Releases & Obtainium](README.md#releases--obtainium) instead. You don't need a fork or a signing key just to download an APK.
 
-Optional browser editor: [AutoMorpheBuilder UI](https://nxn94.github.io/AutoMorpheBuilder-UI/) loads, edits and validates both JSON files. Download your changes and commit them to your fork; it does not save to GitHub or start workflows automatically. Never enter signing secrets into the UI or commit them in JSON.
+## What you need
 
----
+- A GitHub account and a web browser. Most of the setup happens on GitHub.
+- A Windows, macOS, or Linux computer with a **Java Development Kit (JDK)**. You only need it for `keytool`, the program that makes the signing key. GitHub runs the builds, so you don't need to install Git, Android Studio, or the Android SDK on your computer.
+- A password manager or another secure place to store a strong password, plus somewhere safe to back up the signing key file.
 
-## 1. Create a signing keystore
+## 1. Make your own copy on GitHub
 
-```bash
-keytool -genkey -v -keystore morphe.jks \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -alias Key \
-  -dname "CN=Your Name, O=Your Org, L=City, ST=State, C=US"
-```
+1. Sign in and open [AutoMorpheBuilder on GitHub](https://github.com/nxn94/AutoMorpheBuilder).
+2. Click **Fork** near the top right. A fork is a copy of the project under your account, with its own settings, build runs, and releases.
+3. Choose your account as the owner. Leave **Copy the `main` branch only** checked if GitHub offers it, then click **Create fork**.
+4. Check that the page now says `YOUR-USERNAME/AutoMorpheBuilder`, not `nxn94/AutoMorpheBuilder`. Make all the changes below in **your fork**.
+5. Open **Actions**. If GitHub shows a button like **I understand my workflows, go ahead and enable them**, click it. A workflow is a set of steps GitHub runs for you.
 
-Keep this file safe — do not commit it.
+> A fork of this public project is public. APKs published to its **Releases** page can be downloaded by other people. Review the [legal and security notice](README.md) before publishing. Your signing file and passwords must never be added to the repository files.
 
----
+## 2. Install Java and check for `keytool`
 
-## 2. Base64-encode the keystore
+1. Open the [Eclipse Temurin downloads page](https://adoptium.net/temurin/releases/) and select Java **21 (LTS)**. Choose **JDK**, not JRE, then pick the installer for your computer:
 
-**Linux (GNU coreutils):**
-```bash
-base64 -w 0 morphe.jks
-```
+   - **Windows:** Use the `.msi` installer. Check **Settings → System → About → System type** if you're unsure whether to choose `x64` or ARM64 (`aarch64`).
+   - **macOS:** Use the `.pkg` installer. Check **Apple menu → About This Mac**: Apple M-series chips use ARM64 (`aarch64`); Intel Macs use `x64`.
+   - **Linux:** Follow the [Adoptium installation instructions](https://adoptium.net/installation/) for your distribution.
+2. Install it. On Windows, if the installer offers **Add to PATH**, enable it so PowerShell can find `keytool`.
+3. Open a new command window: search for **PowerShell** in the Windows Start menu, or open **Terminal** on macOS or Linux. Type the command below and press Enter:
 
-**macOS:**
-```bash
-base64 < morphe.jks | tr -d '\n'
-```
+   ```text
+   keytool -help
+   ```
 
-**Windows PowerShell:**
-```powershell
-[Convert]::ToBase64String([System.IO.File]::ReadAllBytes("morphe.jks"))
-```
+   A list of commands means you're ready. If you see “command not found” or “not recognized,” check that you installed the JDK, then close and reopen the command window. On Windows, check the installer's PATH option again. You can skip the installation if you already have a JDK and this command works.
 
-Copy the output — you'll paste it in step 3.
+## 3. Create and back up your signing keystore
 
----
+Android checks an app's signature when you install an update. A **keystore** is a password-protected file holding the private key used to sign your APKs. Use the same key for future builds. If you already have a keystore for the apps you're updating, **reuse it instead of creating a new one** and skip to step 4. A different key usually means Android won't install the update over the old app. See [the signing reference](docs/architecture.md#signing-model) if your existing file is a different format.
 
-## 3. Add GitHub Actions secrets
+1. Create a folder outside the project and open it in your command window. Run only the commands for your system, one line at a time:
 
-Repo → Settings → Secrets and variables → Actions.
+   **Windows (PowerShell)**
 
-| Secret | Required | Description |
-|--------|----------|-------------|
-| `KEYSTORE_BASE64` | yes | Output from step 2 |
-| `KEYSTORE_PASSWORD` | yes | Keystore password (also used as the key entry password when `KEY_PASSWORD` is unset) |
-| `KEY_ALIAS` | no | Defaults to the first alias in the keystore, detected via `keytool -list`. Set this explicitly if your keystore has multiple aliases. |
-| `KEY_PASSWORD` | no | Only if the key entry password differs from `KEYSTORE_PASSWORD`. Set for keystores where the store and key passwords were generated separately. |
-| `APKMIRROR_API_USER` | no | Enables the optional APKMirror-API provider; browser fallback remains available. Set as a repository secret: the `build` job does not use the `signing` environment |
-| `APKMIRROR_API_PASS` | no | APKMirror-API password |
-| `TELEGRAM_BOT_TOKEN` | no | Bot token for [optional Telegram notifications](docs/release-process.md#optional-telegram-notifications) |
-| `TELEGRAM_CHAT_ID` | no | Numeric destination chat ID; notifications require both Telegram secrets |
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\morphe-signing"
+   Set-Location "$HOME\morphe-signing"
+   ```
 
----
+   **macOS or Linux (Terminal)**
 
-## 4. Configure `config.json`
+   ```bash
+   mkdir -p "$HOME/morphe-signing"
+   cd "$HOME/morphe-signing"
+   ```
 
-Each entry under `patch_repos` is one app. Remove entries to skip an app; add entries to support more. The full field reference (types, defaults, allowed values, validation) lives in [`docs/configuration.md`](docs/configuration.md) — read that before adding new fields.
+2. Paste this as **one line**, then press Enter. It works in both PowerShell and Terminal:
 
-```json
-{
-  "preferred_arch": "arm64-v8a",
-  "auto_update_urls": true,
-  "telegram_changelog": "full",
-  "patch_repos": {
-    "com.google.android.youtube": {
-      "name": "youtube",
-      "repo": "MorpheApp/morphe-patches",
-      "branch": "dev",
-      "apkmirror_path": "google-inc/youtube"
-    },
-    "com.google.android.apps.youtube.music": {
-      "name": "ytmusic",
-      "repo": "MorpheApp/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "google-inc/youtube-music"
-    },
-    "com.reddit.frontpage": {
-      "name": "reddit",
-      "repo": "MorpheApp/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "redditinc/reddit"
-    },
-    "com.sofascore.results": {
-      "name": "sofascore",
-      "repo": "heval99/Heval-Morphe-Patches",
-      "branch": "main",
-      "apkmirror_path": "sofascore/soccer-scores-and-sports-livescore-sofascore"
-    },
-    "tv.twitch.android.app": {
-      "name": "twitch",
-      "repo": "jordanwoodson/lurk-morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "twitch-interactive-inc/twitch-live-streaming"
-    },
-    "com.kevinforeman.nzb360": {
-      "name": "nzb360",
-      "repo": "rushiranpise/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "kevin-foreman/nzb360",
-      "pin_patch_tag": "v1.18.3"
-    },
-    "com.flightradar24free": {
-      "name": "flightradar24",
-      "repo": "rushiranpise/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "flightradar24-ab/flightradar24-flight-tracker-2"
-    }
-  },
-  "cli": {
-    "repo": "MorpheApp/morphe-desktop",
-    "branch": "main"
-  },
-  "download_urls": {}
-}
-```
+   ```text
+   keytool -genkeypair -storetype PKCS12 -keystore morphe.p12 -alias morphe -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AutoMorpheBuilder"
+   ```
 
-| Field | Description |
-|-------|-------------|
-| `preferred_arch` | Architecture preference (default `arm64-v8a`) |
-| `auto_update_urls` | If `true`, write resolved download URLs back to `config.json` after each build |
-| `patch_repos[*].name` | App identifier — used in the release tag and the Obtainium filter |
-| `patch_repos[*].repo` | Patch repo (`MorpheApp/morphe-patches`, community fork, etc.) |
-| `patch_repos[*].branch` | Patch branch |
-| `patch_repos[*].apkmirror_path` | Optional (recommended): APKMirror package slug. Leave it out if the app isn't on APKMirror. The current slug is auto-resolved via `/all-versions/` if the configured one is deprecated |
-| `patch_repos[*].pin_version` | Optional: lock to a specific APK version |
-| `patch_repos[*].pin_patch_tag` | Optional: lock to a specific upstream patch tag (needed for patch repos without `latest_supported`) |
-| `cli.repo` / `cli.branch` | morphe-desktop repo and branch |
+3. At **Enter keystore password**, type a strong password and press Enter. Nothing appears while you type; that's normal. Type the same password again when asked. Save it in your password manager. This command creates one key, named `morphe`, and doesn't require a separate password for the key.
+4. To check the file, run the command below and enter your password. Look for `morphe` and `PrivateKeyEntry` in the output:
 
-`download_urls` at the bottom is auto-managed — do not edit it by hand.
+   ```text
+   keytool -list -keystore morphe.p12
+   ```
 
----
+5. Back up `morphe.p12` from the `morphe-signing` folder in your home directory. Keep an encrypted backup and keep the password somewhere you can recover it. Don't upload the file to GitHub or share it in a message. If you lose the file or forget the password, GitHub won't show you your saved secret values so you can recover them.
 
-## 5. Configure `patches.json`
+## 4. Add the signing key to GitHub
 
-1. Actions → **Update patches.json from upstream repos** → Run workflow — populates `patches.json` from each upstream patch repo.
-2. Edit toggles per patch (`true` = enabled, `false` = disabled). New upstream patches default to `true`; your existing toggles are preserved across syncs.
+GitHub's secret form takes text, not files. **Base64** turns the file into a line of text that GitHub can store and the workflow can turn back into a file. It isn't encryption. Treat the encoded text like the keystore itself, and don't use an online converter.
 
-```json
-{
-  "MorpheApp/morphe-patches": {
-    "com.google.android.youtube": {
-      "Hide ads": true,
-      "SponsorBlock": true,
-      "Return YouTube Dislike": false
-    }
-  }
-}
-```
+1. In your fork, open **Settings → Environments → New environment**. Enter `signing` and click **Configure environment**. If `signing` already exists, open it instead. Only the job that signs and publishes APKs uses this environment. If you add deployment branch restrictions, allow the branch you plan to build from (normally `main`).
+2. Under **Environment secrets**, click **Add environment secret**. Set **Name** to `KEYSTORE_PASSWORD`, paste your keystore password into **Secret**, and save it.
+3. In your command window, run **one** of these commands to copy the keystore as text. If you created the example key, stay in the `morphe-signing` folder. If you're reusing a key, replace the path inside the quotes with the full path to your existing file.
 
----
+   **Windows (PowerShell): copies directly to the clipboard**
 
-## 6. Run the build
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes((Get-Item -LiteralPath '.\morphe.p12').FullName)) | Set-Clipboard
+   ```
 
-Actions → **Build Morphe-patched apps** → Run workflow.
+   **macOS (Terminal): copies directly to the clipboard**
 
-Select your intended branch (normally `main`). Scheduled runs use the default branch daily at 05:15 UTC and skip apps only when APK, checksum and provenance assets are complete and match the current build inputs. Manual runs behave the same by default. Enter package IDs or short names in **apps** to rebuild only those apps, even if they already have a matching release. Leave **apps** blank and tick **force** to rebuild all compatible apps. See [release identity](docs/release-process.md#build-identity-and-forced-rebuilds).
+   ```bash
+   base64 < 'morphe.p12' | tr -d '\n' | pbcopy
+   ```
 
-The workflow installs optional goopdl and tries exact-version Google Play downloads before the existing cache/APKPure/APKMirror providers. No personal Google login is needed; all fallbacks remain available. Never upload or cache `tools/goopdl-home/` (the private anonymous-authentication pool).
+   **Linux (Terminal): prints the line for you to copy**
 
----
+   ```bash
+   base64 -w 0 'morphe.p12'; printf '\n'
+   ```
 
-## 7. Verify
+   On Linux, select the entire output line, even if it wraps visually. Don't copy the terminal prompt or the command itself. Nothing is printed on Windows or macOS because the command copies the answer directly.
+4. Back on the `signing` environment page, add another secret named `KEYSTORE_BASE64` and paste the encoded text into **Secret**. Save it. Check that both secret names appear. GitHub doesn't show their values after saving. Overwrite your clipboard by copying some ordinary text, and clear the terminal scrollback after the Linux step.
 
-Check your fork's **Releases** tab for `<app>-v<base-version>-<patches-version>` tags. Open an app's release to find the signed APK, `SHA256SUMS`, and `build-inputs.json`. The workflow keeps the two newest releases per app by default (`KEEP_COUNT`).
+If you reused a keystore with several keys, add `KEY_ALIAS` so GitHub knows which one to use. Add `KEY_PASSWORD` only if that key has a different password from the keystore. Neither extra secret is needed for the `morphe.p12` made in this guide.
 
----
+## 5. Run a first build
 
-## 8. Set up Obtainium
+Leave `config.json` and `patches.json` alone for your first run. The project already ships with app and patch settings. You can test one app without editing either file:
 
-Create one Obtainium entry per app using your fork's GitHub URL. Set the Release Tag Filter to match the app's `name` in your `config.json` (for example, `^youtube` for YouTube). The [README's release list](README.md#releases--obtainium) shows the default filters; its badges track the upstream builder, not your fork.
+1. In your fork, open **Actions → Build Morphe-patched apps**.
+2. Click **Run workflow**. Choose `main` in the branch menu. If the button isn't there, check that you enabled Actions in your fork and that you're signed into the account that owns it. GitHub requires the workflow file on the fork's default branch for manual runs.
+3. In **apps**, enter `youtube` to build just YouTube. Use another short name from [`config.json`](config.json) if you prefer. Leave **force** unchecked for this test and click the green **Run workflow** button in the menu.
+4. Open the new run in the list (refresh the page if it hasn't appeared yet). GitHub downloads the original APK, patches it, then signs and publishes it. If the run fails, open the failed job and expand the failed step to see the error.
 
----
+For later runs, you can leave **apps** blank to check all configured apps and skip releases that are already up to date. Enter one or more names separated by commas to rebuild only those apps, even if their releases are current. To rebuild all compatible apps, leave **apps** blank and check **force**.
 
-## Common issues
+## 6. Find and install your APK
 
-The list below mirrors the short set in `README.md` → "Common failures". For the full symptom/cause/fix catalogue — including APK download failures, `NoSuchMethodError` from the compat probe, stale `.xapk`/`apkm` bundles, and version-mismatch from `downloadWithUrl` — see [`docs/troubleshooting.md`](docs/troubleshooting.md).
+1. Open your fork's **Code** tab and click **Releases** in the sidebar (or add `/releases` to the end of the fork's main URL).
+2. Open the release for the app you just built, such as a tag starting with `youtube-v`. Expand **Assets** and download the file ending in `.apk`. `SHA256SUMS` is for [checking the download](docs/checksums.md); `build-inputs.json` records how it was built. Neither is an installer.
+3. Open the APK on your Android device. If Android asks for permission, allow **Install unknown apps** for the browser or file manager that opened it, then return to the install screen. Only install APKs you trust. If an app with the same package name was signed with a different key, Android won't install this one over it. Don't uninstall the old app until you've backed up any data you want to keep. Uninstalling can delete that data.
 
-- **`Chosen APK has no classes.dex`** — split/config APK picked. The post-merge step handles XAPK/APKM/APKS bundles via APKEditor, so bundles should resolve to a patched base APK automatically.
-- **`[pkg] could not determine version`** — `morphe-desktop list-versions` found no compatible APK for the app's patch. Verify `patch_repos[*].repo` publishes a `.mpp` for your package.
-- **`Wrong version of key store`** — verify `KEYSTORE_BASE64` decodes to the correct keystore, `KEYSTORE_PASSWORD` is right, and `KEY_PASSWORD` is set only if it differs.
-- **ARM64 requested but only armeabi-v7a libraries arrive** — check the selected source/variant; keep validation enabled and use another provider or a known-good `pin_version`.
-- **Obtainium not finding updates** — verify the Release Tag Filter regex matches the `name` field in `config.json`.
+GitHub keeps the [two newest builds per app by default](docs/release-process.md#pruning-keep_count).
 
----
+## 7. Customize your fork (optional)
 
-## Checklist
+- **Choose which apps to build.** `config.json` lists them under `patch_repos`. Remove an app's entry if you never want to build it. To change the list without editing JSON by hand, open the [browser config editor](https://nxn94.github.io/AutoMorpheBuilder-UI/). On your fork's **Code** tab, open `config.json` and download the raw file. Load it in the editor, make your changes, then download the edited file. Back on GitHub, open `config.json`, click the pencil to **Edit this file**, replace its contents with the edited file's text, and click **Commit changes** to save on `main`. The editor doesn't save to GitHub or start builds. Check the [configuration reference](docs/configuration.md) before adding a new app or changing an unfamiliar setting. Never put secrets in either JSON file.
+- **Choose which patches to apply.** In your fork, open **Actions → Update patches.json from upstream repos → Run workflow**, select `main`, and start the run. This refreshes the available patch names. Then open `patches.json` on GitHub and click the pencil to edit it, or use the browser editor and save it the same way as `config.json`. Set a patch to `false` to disable it. Whether `true` turns on a patch that's off by default depends on the patch source. Refreshing the list keeps your existing choices. See the [patch settings reference](docs/configuration.md#patch-metadata-and-selections) for details.
+- **Control daily builds.** Once scheduled Actions are enabled on your fork, GitHub checks the default branch daily at 05:15 UTC. To pause those builds without disabling manual runs, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Enter `DAILY_BUILDS` as the name and `paused` as the value. Remove that variable to resume.
+- **Get Telegram notifications.** Follow the [Telegram setup](docs/release-process.md#optional-telegram-notifications). Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` under **Settings → Secrets and variables → Actions → New repository secret**, not under the `signing` environment. In `config.json`, `"telegram_changelog": "summary"` sends one overview; `"full"` adds the published app changelogs in follow-up messages. Both secrets are needed for either mode.
+- **Use an APKMirror API account if you have one.** Add `APKMIRROR_API_USER` and `APKMIRROR_API_PASS` as repository secrets in the same place as the Telegram secrets. You don't need this account or a personal Google login to run the builder with its default download sources.
+- **Track updates with Obtainium.** On Android, open Obtainium and choose **Add app**. Paste your fork's repository URL (for example, `https://github.com/YOUR-USERNAME/AutoMorpheBuilder`). Set **Release Tag Filter** to the app you want: use `^youtube-v` for YouTube or `^ytmusic-v` for YouTube Music. Save and repeat for each app. Use the [README release list](README.md#releases--obtainium) to find the other app names, but use **your fork's URL**, not the original repository's.
 
-- [ ] Keystore created and base64-encoded
-- [ ] Secrets added (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, optionally `KEY_ALIAS` / `KEY_PASSWORD` / APKMirror-API)
-- [ ] `config.json` edited (apps / arch / patch repos)
-- [ ] `update-patches.yml` run once
-- [ ] `patches.json` toggles reviewed
-- [ ] Manual build triggered and verified
-- [ ] Obtainium entries created
+## If something doesn't work
+
+- **GitHub says the signing secrets are missing.** Check the `signing` environment in your fork. Both `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` must be spelled exactly as shown. If the run is waiting for approval, check the environment's protection rules.
+- **GitHub can't read the keystore or says the password is wrong.** Run `keytool -list -keystore morphe.p12` again locally to check the file and password. Recopy the Base64 text in full and update the secret if needed. If you reused a keystore with a separate key password, check `KEY_PASSWORD` too. Don't post any of these values in an issue.
+- **There's no release.** Open the run in **Actions**. It may have found that releases were already current, or a download, patch, or signing step may have failed. Check the first failure and use the [troubleshooting guide](docs/troubleshooting.md).
+- **Obtainium doesn't find the app.** Make sure your fork has a release for that app, and that your filter matches the start of the actual release tag.
