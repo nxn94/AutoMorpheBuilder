@@ -129,10 +129,26 @@ GitHub keeps the [two newest builds per app by default](docs/release-process.md#
 
 You can refresh the buttons without building another APK: in your fork, go to **Actions → Update patches.json from upstream repos → Run workflow**, select your default branch, and run it. If GitHub blocks automated README commits, the manual Obtainium setup still works.
 
-## 8. Customize your fork (optional)
+## 8. Customize your fork
 
-- **Choose which apps to build.** `config.json` lists them under `patch_repos`. Remove an app's entry if you never want to build it. To change the list without editing JSON by hand, open the [browser config editor](https://nxn94.github.io/AutoMorpheBuilder-UI/). On your fork's **Code** tab, open `config.json` and download the raw file. Load it in the editor, make your changes, then download the edited file. Back on GitHub, open `config.json`, click the pencil to **Edit this file**, replace its contents with the edited file's text, and click **Commit changes** to save on `main`. The editor doesn't save to GitHub or start builds. Check the [configuration reference](docs/configuration.md) before adding a new app or changing an unfamiliar setting. Never put secrets in either JSON file.
-- **Choose which patches to apply.** In your fork, open **Actions → Update patches.json from upstream repos → Run workflow**, select `main`, and start the run. This refreshes the available patch names. Then open `patches.json` on GitHub and click the pencil to edit it, or use the browser editor and save it the same way as `config.json`. Set a patch to `false` to disable it. Whether `true` turns on a patch that's off by default depends on the patch source. Refreshing the list keeps your existing choices. See the [patch settings reference](docs/configuration.md#patch-metadata-and-selections) for details.
+Choose **8a** or **8b**. [`config.json`](docs/configuration.md) controls which apps to build and where their patches come from. [`patches.json`](docs/configuration.md#patch-metadata-and-selections) controls individual patches. Never put secrets in either file.
+
+When a change to `config.json` lands on your fork's `main` branch, GitHub Actions automatically runs **Update patches.json from upstream repos**. It syncs patch metadata if it finds a new patch source and keeps your existing patch choices. To refresh patch names for sources you already use, run that workflow manually from the **Actions** tab.
+
+### 8a. Use the Web UI
+
+1. In your fork's **Code** tab, open `config.json` or `patches.json` and download the raw file.
+2. Load it in the [AutoMorpheBuilder Web UI](https://nxn94.github.io/AutoMorpheBuilder-UI/), make your changes, and download the edited file.
+3. Back on GitHub, open the same file and click the pencil (**Edit this file**). Replace its contents with the text from the edited file, then click **Commit changes** to save it on `main`. The Web UI itself only downloads files; it doesn't save to GitHub.
+
+### 8b. Edit the JSON files directly
+
+1. In your fork's **Code** tab, open `config.json` or `patches.json` and click the pencil (**Edit this file**).
+2. In `config.json`, remove an app's entry from `patch_repos` if you no longer want to build it. Use the [configuration reference](docs/configuration.md) to add an app or change other settings. In `patches.json`, set a patch to `false` to disable it. Whether `true` enables a patch that's off by default depends on the patch source.
+3. Click **Commit changes** to save on `main`.
+
+### Other settings
+
 - **Control daily builds.** Once scheduled Actions are enabled on your fork, GitHub checks the default branch daily at 05:15 UTC. To pause those builds without disabling manual runs, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Enter `DAILY_BUILDS` as the name and `paused` as the value. Remove that variable to resume.
 - **Get Telegram notifications.** Follow the [Telegram setup](docs/release-process.md#optional-telegram-notifications). Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` under **Settings → Secrets and variables → Actions → New repository secret**, not under the `signing` environment. In `config.json`, `"telegram_changelog": "summary"` sends one overview; `"full"` adds the published app changelogs in follow-up messages. Both secrets are needed for either mode.
 - **Use an APKMirror API account if you have one.** Add `APKMIRROR_API_USER` and `APKMIRROR_API_PASS` as repository secrets in the same place as the Telegram secrets. You don't need this account or a personal Google login to run the builder with its default download sources.
