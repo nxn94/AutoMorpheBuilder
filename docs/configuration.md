@@ -10,6 +10,7 @@ For browser-based editing, use [AutoMorpheBuilder UI](https://nxn94.github.io/Au
 {
   "preferred_arch":  "arm64-v8a",
   "auto_update_urls": true,
+  "telegram_changelog": "full",
   "patch_repos":     { /* per-app entries, key = package id */ },
   "cli":             { "repo": "MorpheApp/morphe-desktop", "branch": "main" },
   "download_urls":   { /* auto-managed, do not hand-edit */ }
@@ -54,6 +55,12 @@ When `false`, the resolved URL is logged but `config.json` is left untouched. Us
 Use JSON Booleans `true` or `false`; strings and numbers are rejected by the schema. The shell helper `pipeline/lib/config.sh` `auto_update_urls_enabled` also handles legacy truthy values defensively, but that does not make them valid configuration.
 
 Apps with `pin_version` set **also** skip URL updates — the cached URL would never be used (the pin short-circuits version resolution) and updating it is wasted work.
+
+## `telegram_changelog`
+
+Optional string. `"summary"` sends one run overview with app-specific previews and is the fallback when the setting is omitted. `"full"` sends the overview followed by the complete per-app changelogs from the published release notes, split into messages of up to 4,096 characters. The checked-in `config.json` selects `"full"`.
+
+This setting only changes notification format. Both modes require the two [Telegram Actions secrets](release-process.md#optional-telegram-notifications). Changing only this setting does not invalidate existing APKs or send notifications for old releases.
 
 ## `patch_repos`
 
@@ -336,12 +343,13 @@ Shape:
 
 ## Current defaults
 
-The authoritative complete file (including optional `display_name` labels) is [`config.json`](../config.json). The build-relevant defaults are:
+The authoritative complete file (including optional `display_name` labels) is [`config.json`](../config.json). The checked-in settings include:
 
 ```json
 {
   "preferred_arch": "arm64-v8a",
   "auto_update_urls": true,
+  "telegram_changelog": "full",
   "patch_repos": {
     "com.google.android.youtube":                { "name": "youtube", "repo": "MorpheApp/morphe-patches",     "branch": "dev",  "apkmirror_path": "google-inc/youtube" },
     "com.google.android.apps.youtube.music":     { "name": "ytmusic", "repo": "MorpheApp/morphe-patches",     "branch": "main", "apkmirror_path": "google-inc/youtube-music" },

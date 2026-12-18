@@ -1,6 +1,7 @@
 {
   "preferred_arch": "arm64-v8a",
   "auto_update_urls": true,
+  "telegram_changelog": "full",
   "patch_repos": {
     "com.google.android.youtube": {
       "name": "youtube",

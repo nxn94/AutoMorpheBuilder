@@ -16,6 +16,12 @@
       "type": "boolean",
       "description": "When true, pre_download_apks.sh writes resolved URLs back into download_urls."
     },
+    "telegram_changelog": {
+      "type": "string",
+      "enum": ["summary", "full"],
+      "default": "summary",
+      "description": "Optional Telegram digest mode: one overview with previews, or an overview followed by the full app-specific release changelogs. Both require the Telegram Actions secrets."
+    },
     "honor_patch_opt_ins": {
       "type": "boolean",
       "description": "When true, patches set true in patches.json are enabled even if off by default in structured patch lists."

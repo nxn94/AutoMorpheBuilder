@@ -48,7 +48,7 @@ The repo mixes hand-curated and workflow-generated content. Treat the categories
 ## Repository Layout (conceptual)
 
 - **Workflows**: `.github/workflows/morphe-build.yml`, `update-patches.yml`, `ci.yml`, `codeql.yml` — orchestration only.
-- **Patch changelog**: `.github/scripts/patch-changelog.js` reads the build's exact upstream patch tags and writes an app-filtered sidecar. `create_release.sh` uses the sidecar for that APK's release notes and workflow summary; the signing job does not fetch upstream notes.
+- **Patch changelog**: `.github/scripts/patch-changelog.js` reads exact upstream patch tags and writes an app-filtered sidecar. `create_release.sh` uses it for release notes, not the workflow summary. `.github/scripts/telegram-digest.js` reads the published notes: `telegram_changelog: "summary"` (fallback) sends previews; `"full"` sends the complete per-app sections in follow-up messages. The signing job does not fetch upstream notes.
 - **Scripts (Node.js)**: `.github/scripts/*.js` — downloaders, validators, release helpers, installer scripts.
 - **Scripts (shell pipeline)**: `.github/scripts/pipeline/*.sh` plus shared helpers in `.github/scripts/pipeline/lib/`. Each `<step>.sh` corresponds to one workflow step.
 - **Scripts (CLI orchestrators)**: `scripts/*.js` — thin entry points that wire `node_modules` (ajv etc.) into the pure logic in `.github/scripts/`. `scripts/generate-readme-tables.js` regenerates the "Releases & Obtainium" table in `README.md` from `config.json` `patch_repos`.

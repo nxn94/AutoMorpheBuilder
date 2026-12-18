@@ -40,7 +40,7 @@ Before pasting workflow logs anywhere public (issues, PRs, discussions, chat):
 3. Strip signed delivery URLs (including release asset redirects) and private APK URLs. Keep the hostname and HTTP status if they help explain a failure.
 4. If a log contains an APKMirror session cookie, replace it with `<cookie redacted>`.
 
-`morphe-build.yml` runs only on `workflow_dispatch` or `schedule`, not on pull requests. PR validation runs without signing secrets. Only `create-release` uses the `signing` environment.
+`morphe-build.yml` runs only on `workflow_dispatch` or `schedule`, not on pull requests. PR validation runs without signing secrets. Only `create-release` uses the `signing` environment. Optional Telegram credentials are repository Actions secrets used only by the sending step; never put the token or chat ID in `config.json` or logs.
 
 ## Out of scope
 

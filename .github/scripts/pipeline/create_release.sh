@@ -170,8 +170,8 @@ for app_name in "${APPS[@]}"; do
      + (if $commit == "" then {} else {commit: $commit} end)' > "$provenance"
   with_retry 5 3 gh release upload "$TAG" "$provenance" --clobber
   gh release edit "$TAG" --title "$TITLE" --notes "$RELEASE_NOTES"
-  if [ -n "$CHANGELOG" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    printf '## %s\n\n%s\n\n' "$TITLE" "$CHANGELOG" >> "$GITHUB_STEP_SUMMARY" || log_warn "Could not write patch changelog to the workflow summary."
+  if [ -n "${PUBLISHED_TAGS_FILE:-}" ]; then
+    printf '%s\n' "$TAG" >> "$PUBLISHED_TAGS_FILE" || log_warn "Could not record published release for notifications."
   fi
   log "::notice::Published release: ${TAG}"
   )

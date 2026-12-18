@@ -588,6 +588,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: signing
+    outputs:
+      published-tags: ${{ steps.published.outputs.tags }}
     permissions:
       contents: write
       actions: write
@@ -640,7 +642,19 @@ jobs:
           APKS_DIR: apks
           CLI_VERSION: ${{ needs.check-versions.outputs.cli-version }}
           REPO_VERSIONS: ${{ needs.check-versions.outputs.repo-versions }}
+          PUBLISHED_TAGS_FILE: ${{ runner.temp }}/published-release-tags.txt
         run: bash .github/scripts/pipeline/create_release.sh
+
+      - name: Record published release tags
+        id: published
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          tags="$RUNNER_TEMP/published-release-tags.txt"
+          if [ -s "$tags" ]; then
+            published=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$tags")
+            printf 'tags=%s\n' "$published" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Prune old releases per app
         # Caps each app's release history at KEEP_COUNT (default 2) by
@@ -661,3 +675,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/pipeline/delete_run_artifacts.sh
+
+  notify-telegram:
+    needs: [check-versions, report-compat-failures, build, create-release]
+    if: |
+      !cancelled() && (
+        needs.check-versions.outputs.should-build == 'true' ||
+        contains(needs.*.result, 'failure')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Send Telegram run digest
+        env:
+          CONFIG_FILE: config.json
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          CHECK_RESULT: ${{ needs.check-versions.result }}
+          COMPAT_RESULT: ${{ needs.report-compat-failures.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PUBLISH_RESULT: ${{ needs.create-release.result }}
+          MATRIX: ${{ needs.check-versions.outputs.matrix-include }}
+          PUBLISHED_TAGS: ${{ needs.create-release.outputs.published-tags }}
+        run: node .github/scripts/telegram-digest.js

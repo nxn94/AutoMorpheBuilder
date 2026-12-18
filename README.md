@@ -14,6 +14,8 @@ GitHub Actions pipeline that builds patched Android APKs with [Morphe patches](h
 
 Forking for personal use is encouraged. To add or remove an app, edit `config.json` `patch_repos` — no workflow changes needed.
 
+[Optional Telegram notifications](docs/release-process.md#optional-telegram-notifications) can send one run overview with previews or follow it with the full app-specific release changelogs.
+
 ## Browser configuration UI
 
 **[Open AutoMorpheBuilder UI](https://nxn94.github.io/AutoMorpheBuilder-UI/)** to load, edit and validate `config.json` and `patches.json` in your browser. Download the edited files and commit them to your fork; the UI does not automatically save changes back to GitHub or run builds. Signing secrets belong in GitHub Actions, not in the UI or either JSON file. See [SETUP.md](SETUP.md) for the full setup.
