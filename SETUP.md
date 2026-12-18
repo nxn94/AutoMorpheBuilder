@@ -119,14 +119,23 @@ For later runs, you can leave **apps** blank to check all configured apps and sk
 
 GitHub keeps the [two newest builds per app by default](docs/release-process.md#pruning-keep_count).
 
-## 7. Customize your fork (optional)
+## 7. Set up Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium#installation) is an Android app that checks your fork for newer APKs. Install it on your phone, then add each app you want to track once it has a release in your fork.
+
+1. Open your fork's **Code** tab and scroll to **Releases & Obtainium**. After a build publishes from your fork's default branch, GitHub updates the README buttons to point to your fork.
+2. Check the `owner/repository` name next to **Browse published releases**. If it matches your fork, tap **Add to Obtainium** next to the app you want, open the link in Obtainium, and confirm the import. Repeat for each app.
+3. If the README still names the original repository, don't use those buttons. On Android, open **Obtainium → Add app** and paste your fork's repository URL, for example `https://github.com/YOUR-USERNAME/AutoMorpheBuilder`. Set **Release Tag Filter** to the value shown for the app in the README (`^youtube` for YouTube, `^ytmusic` for YouTube Music), then tap **Add**. Repeat for each app.
+
+You can refresh the buttons without building another APK: in your fork, go to **Actions → Update patches.json from upstream repos → Run workflow**, select your default branch, and run it. If GitHub blocks automated README commits, the manual Obtainium setup still works.
+
+## 8. Customize your fork (optional)
 
 - **Choose which apps to build.** `config.json` lists them under `patch_repos`. Remove an app's entry if you never want to build it. To change the list without editing JSON by hand, open the [browser config editor](https://nxn94.github.io/AutoMorpheBuilder-UI/). On your fork's **Code** tab, open `config.json` and download the raw file. Load it in the editor, make your changes, then download the edited file. Back on GitHub, open `config.json`, click the pencil to **Edit this file**, replace its contents with the edited file's text, and click **Commit changes** to save on `main`. The editor doesn't save to GitHub or start builds. Check the [configuration reference](docs/configuration.md) before adding a new app or changing an unfamiliar setting. Never put secrets in either JSON file.
 - **Choose which patches to apply.** In your fork, open **Actions → Update patches.json from upstream repos → Run workflow**, select `main`, and start the run. This refreshes the available patch names. Then open `patches.json` on GitHub and click the pencil to edit it, or use the browser editor and save it the same way as `config.json`. Set a patch to `false` to disable it. Whether `true` turns on a patch that's off by default depends on the patch source. Refreshing the list keeps your existing choices. See the [patch settings reference](docs/configuration.md#patch-metadata-and-selections) for details.
 - **Control daily builds.** Once scheduled Actions are enabled on your fork, GitHub checks the default branch daily at 05:15 UTC. To pause those builds without disabling manual runs, open **Settings → Secrets and variables → Actions → Variables → New repository variable**. Enter `DAILY_BUILDS` as the name and `paused` as the value. Remove that variable to resume.
 - **Get Telegram notifications.** Follow the [Telegram setup](docs/release-process.md#optional-telegram-notifications). Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` under **Settings → Secrets and variables → Actions → New repository secret**, not under the `signing` environment. In `config.json`, `"telegram_changelog": "summary"` sends one overview; `"full"` adds the published app changelogs in follow-up messages. Both secrets are needed for either mode.
 - **Use an APKMirror API account if you have one.** Add `APKMIRROR_API_USER` and `APKMIRROR_API_PASS` as repository secrets in the same place as the Telegram secrets. You don't need this account or a personal Google login to run the builder with its default download sources.
-- **Track updates with Obtainium.** On Android, open Obtainium and choose **Add app**. Paste your fork's repository URL (for example, `https://github.com/YOUR-USERNAME/AutoMorpheBuilder`). Set **Release Tag Filter** to the app you want: use `^youtube-v` for YouTube or `^ytmusic-v` for YouTube Music. Save and repeat for each app. Use the [README release list](README.md#releases--obtainium) to find the other app names, but use **your fork's URL**, not the original repository's.
 
 ## If something doesn't work
 

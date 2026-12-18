@@ -38,3 +38,19 @@ test('build avoids recompressing APKs and skips redundant npm audit requests', (
     }
   }
 });
+
+test('a default-branch fork publish refreshes the README without making publishing depend on it', () => {
+  const release = workflow('morphe-build.yml').jobs['create-release'];
+  const refresh = release.steps.at(-1);
+  expect(refresh.if).toContain('github.event.repository.fork');
+  expect(refresh.if).toContain('github.event.repository.default_branch');
+  expect(refresh.if).toContain("steps.published.outputs.tags != ''");
+  expect(refresh['continue-on-error']).toBe(true);
+  expect(refresh.run).toContain('node scripts/generate-readme-tables.js');
+});
+
+test('a manual metadata refresh also regenerates Obtainium links', () => {
+  const steps = workflow('update-patches.yml').jobs['update-patches'].steps;
+  const refresh = steps.find(step => step.run === 'node scripts/generate-readme-tables.js');
+  expect(refresh.if).toBeUndefined();
+});

@@ -235,6 +235,37 @@ describe('CLI integration --check mode', () => {
   const repoRoot = path.resolve(__dirname, '..', '..', '..');
   const cliPath = path.join(repoRoot, 'scripts', 'generate-readme-tables.js');
 
+  test('generates links for the running fork and keeps them on local refresh', () => {
+    const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'obtainium-readme-'));
+    const run = (repository, ...args) => require('node:child_process').execFileSync(
+      process.execPath, [path.join(root, 'scripts', path.basename(cliPath)), ...args],
+      { cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: repository } },
+    );
+    try {
+      for (const file of ['config.json', 'README.md', 'scripts/generate-readme-tables.js', '.github/scripts/generate-readme-tables.js']) {
+        const destination = path.join(root, file);
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.copyFileSync(path.join(repoRoot, file), destination);
+      }
+      run('example-owner/renamed-builder');
+      const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+      expect(readme).toContain('[Browse published releases](https://github.com/example-owner/renamed-builder/releases)');
+      const payloads = Array.from(readme.matchAll(/obtainium:\/\/app\/([^"]+)/g), ([, payload]) => JSON.parse(decodeURIComponent(payload)));
+      const config = require('../../../config.json');
+      expect(payloads.map(app => app.id)).toEqual(Object.keys(config.patch_repos));
+      for (const app of payloads) {
+        expect(app.url).toBe('https://github.com/example-owner/renamed-builder/releases');
+        expect(app.author).toBe('example-owner');
+        expect(JSON.parse(app.additionalSettings).filterReleaseTitlesByRegEx).toBe(`^${config.patch_repos[app.id].name}`);
+      }
+      expect(run('nxn94/AutoMorpheBuilder', '--check')).toContain('up to date');
+      run('');
+      expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toBe(readme);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('--check exits 0 when the README is already in sync', () => {
     const result = require('node:child_process').spawnSync(
       process.execPath,
@@ -258,7 +289,7 @@ describe('CLI integration --check mode', () => {
       const result = require('node:child_process').spawnSync(
         process.execPath,
         [cliPath],
-        { cwd: repoRoot, encoding: 'utf8' },
+        { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: '' } },
       );
       expect(result.status).toBe(0);
       const after = fs.readFileSync(readmePath, 'utf8');
