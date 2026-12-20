@@ -88,33 +88,12 @@
       "apkmirror_path": "todayweather-co/today-weather-forecast-radar-severe-alert",
       "display_name": "Today Weather"
     },
-    "com.windyty.android": {
-      "name": "windy",
-      "repo": "hoo-dles/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "windyty-se/windy-wind-waves-and-hurricanes-forecast",
-      "display_name": "Windy"
-    },
-    "com.lemon.lvoverseas": {
-      "name": "capcut",
-      "repo": "kveld9/kveld-extra-morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "bytedance-pte-ltd/capcut",
-      "display_name": "CapCut"
-    },
     "com.discord": {
       "name": "discord",
       "repo": "VenusIsJaded/Venus-Patches",
       "branch": "main",
       "apkmirror_path": "discord-inc/discord-chat-for-gamers",
       "display_name": "Discord"
-    },
-    "com.brave.browser": {
-      "name": "brave",
-      "repo": "kveld9/kveld-morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "brave-software/brave-browser",
-      "display_name": "Brave"
     },
     "org.mozilla.firefox": {
       "name": "firefox",
@@ -129,13 +108,6 @@
       "branch": "main",
       "apkmirror_path": "ndemic-creations/plague-inc",
       "display_name": "Plague Inc."
-    },
-    "com.urbandroid.sleep": {
-      "name": "sleep-as-android",
-      "repo": "hoo-dles/morphe-patches",
-      "branch": "main",
-      "apkmirror_path": "urbandroid-team/sleep-as-android-sleep-cycle-tracker-smart-alarm",
-      "display_name": "Sleep as Android"
     },
     "com.adobe.scan.android": {
       "name": "adobe-scan",
@@ -232,6 +204,20 @@
       "repo": "rushiranpise/morphe-patches",
       "branch": "main",
       "display_name": "AccuBattery"
+    },
+    "com.facebook.katana": {
+      "name": "facebook",
+      "repo": "SysAdminDoc/HushFacebook",
+      "branch": "main",
+      "apkmirror_path": "facebook-2/facebook",
+      "display_name": "Facebook"
+    },
+    "com.facebook.orca": {
+      "name": "messenger",
+      "repo": "SysAdminDoc/HushMessenger",
+      "branch": "main",
+      "apkmirror_path": "facebook-2/messenger",
+      "display_name": "Messenger"
     }
   },
   "cli": {

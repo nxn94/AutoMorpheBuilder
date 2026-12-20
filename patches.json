@@ -497,10 +497,5 @@
     "com.adobe.scan.android": {
       "Unlock Premium": true
     }
-  },
-  "kveld9/kveld-morphe-patches": {
-    "com.brave.browser": {
-      "Brave Origin": true
-    }
   }
 }
