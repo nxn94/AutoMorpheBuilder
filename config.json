@@ -53,7 +53,7 @@
       "apkmirror_path": "mozilla/firefox",
       "display_name": "Firefox",
       "additional_patch_repos": ["d0nj/morphe-patches"]
-    },    
+    },
     "com.flightradar24free": {
       "name": "flightradar24",
       "repo": "rushiranpise/morphe-patches",
