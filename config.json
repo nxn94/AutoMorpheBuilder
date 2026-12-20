@@ -52,6 +52,186 @@
       "branch": "main",
       "apkmirror_path": "flightradar24-ab/flightradar24-flight-tracker-2",
       "display_name": "Flightradar24"
+    },
+    "com.instagram.android": {
+      "name": "instagram",
+      "repo": "crimera/piko",
+      "branch": "main",
+      "apkmirror_path": "instagram/instagram-instagram",
+      "display_name": "Instagram"
+    },
+    "com.amazon.mShop.android.shopping": {
+      "name": "amazon-shopping",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "amazon-mobile-llc/amazon-shopping",
+      "display_name": "Amazon Shopping"
+    },
+    "com.truebill": {
+      "name": "rocket-money",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "truebill/truebill",
+      "display_name": "Rocket Money"
+    },
+    "com.consumedbycode.slopes": {
+      "name": "slopes",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "breakpoint-studio/slopes-ski-snowboard",
+      "display_name": "Slopes"
+    },
+    "mobi.lockdown.weather": {
+      "name": "today-weather",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "todayweather-co/today-weather-forecast-radar-severe-alert",
+      "display_name": "Today Weather"
+    },
+    "com.windyty.android": {
+      "name": "windy",
+      "repo": "hoo-dles/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "windyty-se/windy-wind-waves-and-hurricanes-forecast",
+      "display_name": "Windy"
+    },
+    "com.lemon.lvoverseas": {
+      "name": "capcut",
+      "repo": "kveld9/kveld-extra-morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "bytedance-pte-ltd/capcut",
+      "display_name": "CapCut"
+    },
+    "com.discord": {
+      "name": "discord",
+      "repo": "VenusIsJaded/Venus-Patches",
+      "branch": "main",
+      "apkmirror_path": "discord-inc/discord-chat-for-gamers",
+      "display_name": "Discord"
+    },
+    "com.brave.browser": {
+      "name": "brave",
+      "repo": "kveld9/kveld-morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "brave-software/brave-browser",
+      "display_name": "Brave"
+    },
+    "org.mozilla.firefox": {
+      "name": "firefox",
+      "repo": "heval99/Heval-Morphe-Patches",
+      "branch": "main",
+      "apkmirror_path": "mozilla/firefox",
+      "display_name": "Firefox"
+    },
+    "com.miniclip.plagueinc": {
+      "name": "plague-inc",
+      "repo": "byehi98/okish-morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "ndemic-creations/plague-inc",
+      "display_name": "Plague Inc."
+    },
+    "com.urbandroid.sleep": {
+      "name": "sleep-as-android",
+      "repo": "hoo-dles/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "urbandroid-team/sleep-as-android-sleep-cycle-tracker-smart-alarm",
+      "display_name": "Sleep as Android"
+    },
+    "com.adobe.scan.android": {
+      "name": "adobe-scan",
+      "repo": "ihatenodejs/aidans-patches",
+      "branch": "main",
+      "apkmirror_path": "adobe/adobe-scan-pdf-scanner-ocr",
+      "display_name": "Adobe Scan"
+    },
+    "com.wallverse.wallpapers": {
+      "name": "wallverse",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "display_name": "Wallverse"
+    },
+    "it.mirko.beta": {
+      "name": "beta-maniac",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "mirko-dimartino/beta-maniac-life-of-a-beta-tester-2",
+      "display_name": "Beta Maniac"
+    },
+    "com.medium.reader": {
+      "name": "medium",
+      "repo": "bufferk/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "a-medium-corporation/medium",
+      "display_name": "Medium"
+    },
+    "com.flexcil.flexcilnote": {
+      "name": "flexcil",
+      "repo": "AmpleReVanced/revanced-patches",
+      "branch": "main",
+      "display_name": "Flexcil"
+    },
+    "com.noodlecake.altosodyssey": {
+      "name": "altos-odyssey",
+      "repo": "byehi98/okish-morphe-patches",
+      "branch": "main",
+      "display_name": "Alto's Odyssey"
+    },
+    "com.myscript.nebo": {
+      "name": "myscript-notes",
+      "repo": "hxreborn/morphe-patches",
+      "branch": "main",
+      "display_name": "MyScript Notes"
+    },
+    "air.com.midjiwan.polytopia": {
+      "name": "polytopia",
+      "repo": "MiguelNinja19/miguel-morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "midjiwan-ab/the-battle-of-polytopia",
+      "display_name": "Polytopia"
+    },
+    "com.noctuasoftware.stellarium_free": {
+      "name": "stellarium",
+      "repo": "BholeyKaBhakt/android-patches-xtra",
+      "branch": "main",
+      "display_name": "Stellarium"
+    },
+    "br.com.zetabit.ios_standby": {
+      "name": "standby-mode",
+      "repo": "xxxR3Dxxx/R3D-PatchLab",
+      "branch": "main",
+      "apkmirror_path": "zetabit-tecnologia/standby-mode-pro",
+      "display_name": "StandBy Mode"
+    },
+    "com.shervinkoushan.anyTracker": {
+      "name": "anytracker",
+      "repo": "hxreborn/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "shervin-koushan/anytracker-track-anything",
+      "display_name": "AnyTracker"
+    },
+    "com.zenthek.autozen": {
+      "name": "autozen",
+      "repo": "arandomhooman/hoomans-morphe-patches",
+      "branch": "main",
+      "display_name": "AutoZen"
+    },
+    "com.devone.filetreesize": {
+      "name": "file-tree-size",
+      "repo": "GitGitro/Gitro-Morphe-Patches",
+      "branch": "main",
+      "display_name": "File Tree Size"
+    },
+    "dk.tacit.android.foldersync.lite": {
+      "name": "foldersync",
+      "repo": "arandomhooman/hoomans-morphe-patches",
+      "branch": "main",
+      "display_name": "FolderSync"
+    },
+    "com.digibites.accubattery": {
+      "name": "accubattery",
+      "repo": "rushiranpise/morphe-patches",
+      "branch": "main",
+      "display_name": "AccuBattery"
     }
   },
   "cli": {

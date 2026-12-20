@@ -481,5 +481,26 @@
       "Spoof install source": false,
       "Unlock Business Premium": true
     }
+  },
+  "byehi98/okish-morphe-patches": {
+    "com.miniclip.plagueinc": {
+      "Plague Inc. Premium": true,
+      "Plague Inc. Skip Rewarded Video Ads": true,
+      "Plague Inc. Sync Premium Entitlements": true,
+      "Plague Inc. Unlock All Genes": true,
+      "Plague Inc. Unlock Disease Types": true,
+      "Plague Inc. Unlock Expansions": true,
+      "Plague Inc. Unlock Fast-Forward": true
+    }
+  },
+  "ihatenodejs/aidans-patches": {
+    "com.adobe.scan.android": {
+      "Unlock Premium": true
+    }
+  },
+  "kveld9/kveld-morphe-patches": {
+    "com.brave.browser": {
+      "Brave Origin": true
+    }
   }
 }
