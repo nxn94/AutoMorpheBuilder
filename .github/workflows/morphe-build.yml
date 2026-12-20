@@ -150,6 +150,8 @@ jobs:
         # See AGENTS.md "Common failures" → "java.lang.NoSuchMethodError" for the full rationale.
         id: compat
         env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          CLI_VERSION: ${{ steps.check.outputs.cli-version }}
           CONFIG_FILE: ${{ github.workspace }}/config.json
           REPO_VERSIONS: ${{ steps.check.outputs.repo-versions }}
           TOOLS_DIR: ${{ env.TOOLS_DIR }}
@@ -390,6 +392,7 @@ jobs:
       - name: Get latest Morphe patches + CLI + APKEditor
         id: morphe
         env:
+          APP_ID: ${{ matrix.appId }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           PATCH_REPO: ${{ matrix.patchRepo }}
           PATCH_TAG: ${{ matrix.patchTag }}
@@ -410,6 +413,7 @@ jobs:
         env:
           APP_ID: ${{ matrix.appId }}
           PATCH_REPO: ${{ matrix.patchRepo }}
+          PATCH_SLUG: ${{ matrix.patchSlug }}
           TOOLS_DIR: ${{ env.TOOLS_DIR }}
           PINNED_VERSION: ${{ steps.targetver_prep.outputs.pinned }}
           RESOLVED_VERSION: ${{ matrix.targetVersion }}
@@ -493,6 +497,7 @@ jobs:
           ANDROID_HOME: /tmp/android-sdk
           ANDROID_BUILD_TOOLS_VERSION: ${{ steps.aapt.outputs.ANDROID_BUILD_TOOLS_VERSION }}
           EXTRA_PATCH_TAGS: ${{ toJSON(matrix.extraTags) }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
         run: bash .github/scripts/pipeline/patch_apk.sh
 
       - name: Retry ${{ matrix.name }} on a fresh original
@@ -518,6 +523,7 @@ jobs:
           ANDROID_HOME: /tmp/android-sdk
           ANDROID_BUILD_TOOLS_VERSION: ${{ steps.aapt.outputs.ANDROID_BUILD_TOOLS_VERSION }}
           EXTRA_PATCH_TAGS: ${{ toJSON(matrix.extraTags) }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
         run: bash .github/scripts/pipeline/retry_fresh_original.sh
 
       - name: Save APK cache for ${{ matrix.appId }}

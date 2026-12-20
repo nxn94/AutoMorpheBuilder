@@ -1,5 +1,9 @@
 'use strict';
 
+function patchSources(entry) {
+  return [entry.repo, ...(entry.additional_patch_repos || [])];
+}
+
 const crypto = require('node:crypto');
 
 // App-keyed maps preserve independent selectors. Repo-keyed maps remain
@@ -60,4 +64,4 @@ if (require.main === module) {
   console.log(JSON.stringify(buildMatrix(config, JSON.parse(process.env.REPO_VERSIONS || '{}'))));
 }
 
-module.exports = { patchTag, patchSlug, buildMatrix, supportedVersions, compareVersionsDesc };
+module.exports = { patchTag, patchSlug, patchSources, buildMatrix, supportedVersions, compareVersionsDesc };

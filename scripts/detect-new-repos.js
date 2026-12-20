@@ -27,6 +27,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const { patchSources } = require('../.github/scripts/build-plan');
 
 /**
  * Compute the trigger flags from already-parsed config + patches.
@@ -48,7 +49,7 @@ function detectChanges(config, patches) {
   const configRepoSet = new Set();
   for (const entry of Object.values(patchRepos)) {
     if (entry && typeof entry.repo === 'string' && entry.repo.length > 0) {
-      configRepoSet.add(entry.repo);
+      for (const repo of patchSources(entry)) configRepoSet.add(repo);
     }
   }
 
@@ -75,7 +76,7 @@ function detectChanges(config, patches) {
       const entry = patchRepos[pkg];
       const newRepo = entry && entry.repo;
       if (typeof newRepo !== 'string' || newRepo.length === 0) continue;
-      if (newRepo !== oldRepo) {
+      if (!patchSources(entry).includes(oldRepo)) {
         relocatedApps.push({ pkg, oldRepo, newRepo });
       }
     }
@@ -88,7 +89,7 @@ function detectChanges(config, patches) {
   });
 
   const missingApps = Object.entries(patchRepos)
-    .filter(([pkg, entry]) => !Object.hasOwn(patchesObj[entry.repo] || {}, pkg))
+    .filter(([pkg, entry]) => patchSources(entry).some((repo) => !Object.hasOwn(patchesObj[repo] || {}, pkg)))
     .map(([pkg]) => pkg).sort();
 
   return {

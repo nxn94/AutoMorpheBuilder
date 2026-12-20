@@ -34,6 +34,10 @@ rm -f "$RESULTS_DIR"/*.txt "$RESULTS_DIR"/*.failed 2>/dev/null || true
 resolve_version_for() {
   local pkg="$1"
   local pin slug repo generated_versions
+  if [ "$(app_config "$pkg" '(.additional_patch_repos // []) | length > 0')" = true ]; then
+    jq -er --arg pkg "$pkg" '.[$pkg][0] | strings | select(length > 0)' "$TOOLS_DIR/supported-versions.json"
+    return $?
+  fi
   slug="$(node "$(dirname "$0")/../build-plan.js" | jq -r --arg pkg "$pkg" '.[] | select(.appId == $pkg) | .patchSlug')"
   repo="$(app_config "$pkg" '.repo')"
   pin="$(pinned_version "$pkg")"

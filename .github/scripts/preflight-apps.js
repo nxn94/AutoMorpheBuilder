@@ -82,6 +82,8 @@ async function preflight({ config, repoVersions, fetchImpl = fetch, resolveMetad
   // Group apps by repo so we can dedupe upstream fetches.
   const appsByRepo = new Map(); // repo -> [{appId, entry, tag}]
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
+    // Managed multi-source apps are checked against exact bundles in compat-probe.
+    if (entry.additional_patch_repos?.length) continue;
     const repo = entry.repo;
     // pin_patch_tag overrides the resolved tag for this app's repo
     // (mirror check_versions.sh lines 63-69).

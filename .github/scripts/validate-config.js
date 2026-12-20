@@ -70,6 +70,7 @@ const KNOWN_APP_KEYS = new Set([
   'min_sdk',
   'display_name',
   'extra_patches',
+  'additional_patch_repos',
   'patch_options',
 ]);
 
@@ -327,6 +328,27 @@ function validateConfig(config) {
         parsePatchSource(entry.repo);
       } catch (error) {
         issues.push({ level: 'error', appId, message: error.message });
+      }
+    }
+
+    if ('additional_patch_repos' in entry) {
+      const additional = entry.additional_patch_repos;
+      if (!Array.isArray(additional) || !additional.length) {
+        issues.push({ level: 'error', appId, message: 'additional_patch_repos must be a non-empty array of patch repository slugs.' });
+      } else {
+        const seen = new Set([String(entry.repo).toLowerCase()]);
+        for (const repo of additional) {
+          try {
+            parsePatchSource(repo);
+            const key = repo.toLowerCase();
+            if (seen.has(key)) throw new Error(`Duplicate patch repository in additional_patch_repos: ${repo}`);
+            seen.add(key);
+          } catch (error) {
+            issues.push({ level: 'error', appId, message: error.message });
+          }
+        }
+        if ('extra_patches' in entry) issues.push({ level: 'error', appId,
+          message: 'Use either additional_patch_repos or extra_patches for an app, not both.' });
       }
     }
 

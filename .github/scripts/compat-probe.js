@@ -104,7 +104,8 @@ function classifyStderr(stderr) {
  * pass a stub. The 30s timeout matches the user's worst-case cold-start
  * for a fresh `morphe-desktop.jar` (mostly JVM warmup).
  */
-async function probe({ config, repoVersions, toolsDir = './tools', execImpl = execFileAsync, selections = {} }) {
+async function probe({ config, repoVersions, toolsDir = './tools', execImpl = execFileAsync, selections = {}, cli,
+  multiPlan = require('./multi-source-patches').multiSourcePlan }) {
   const rows = [];
 
   if (!config || !config.patch_repos || typeof config.patch_repos !== 'object') {
@@ -151,6 +152,11 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
     ];
 
     try {
+      if (entry.additional_patch_repos?.length) {
+        const { versions } = await multiPlan({ appId, entry, repoVersions, cli, toolsDir, selections });
+        rows.push({ appId, repo, tag, status: 'OK', versions, symbol: null, error: null });
+        continue;
+      }
       const out = await execImpl(cmd, args, {
         timeout: 30_000,
         // Capture stderr only — stdout is the version list, which we
@@ -260,7 +266,8 @@ if (require.main === module) {
     process.exit(1);
   }
 
-  probe({ config, repoVersions, toolsDir, selections: readSelections() }).then((rows) => {
+  probe({ config, repoVersions, toolsDir, selections: readSelections(),
+    cli: { repo: config?.cli?.repo, tag: process.env.CLI_VERSION } }).then((rows) => {
     let errors = 0;
     for (const r of rows) {
       if (r.appId === null) {

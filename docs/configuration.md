@@ -87,6 +87,7 @@ The dynamic build matrix. Each key is an Android package id (`applicationId`), e
   "min_sdk":        30,                        // optional, lowest Android API level the patches support
   "display_name":   "Example",                 // optional, human-readable name for README/Obtainium
   "extra_patches":  { "owner/other-patches": ["Patch name"] }, // optional, named patches from other sources
+  // Alternatively: "additional_patch_repos": ["owner/other-patches"] to manage whole bundles.
   "patch_options":  { "Change app name": { "appName": "My Maps" } } // optional, patch settings
 }
 ```
@@ -206,6 +207,25 @@ When set:
 | Example | `"v1.18.3"` |
 
 Lock the patches tag to this exact release instead of selecting the latest compatible upstream tag. Currently `nzb360` pins `rushiranpise/morphe-patches` to `v1.18.3`; see `config.json` for current pins.
+
+#### `additional_patch_repos` (optional)
+
+Keep the app's primary `repo` and `branch`, then add other bundles to the same app entry:
+
+```json
+{
+  "name": "youtube",
+  "repo": "MorpheApp/morphe-patches",
+  "branch": "dev",
+  "additional_patch_repos": ["heval99/Heval-Morphe-Patches"]
+}
+```
+
+- List each source once. Use GitHub `owner/repo` or GitLab `gitlab:owner/project` (top-level projects only). Additional repos use the `main` release selector, which prefers the latest stable release. `branch` and `pin_patch_tag` still apply only to the primary repo.
+- After pushing `config.json` to your fork's `main`, **Update patches.json from upstream repos** imports patches applicable to the app from each source. Selections stay under `repo → Android package ID → patch name`, even if bundles share a patch name. Run the workflow manually to refresh existing assignments.
+- The builder chooses the newest APK version supported by every enabled patch across the configured bundles. Disabled patches don't constrain it. A `pin_version` must also pass this check. If there is no shared version, the app is skipped with a compatibility error instead of falling back to the primary bundle. If all enabled patches are unrestricted, set `pin_version`.
+- The build uses the same resolved bundle tags as the compatibility check. A new additional bundle release can trigger an app rebuild. `patch_options` still applies only to the primary bundle.
+- Use either `additional_patch_repos` or `extra_patches` for an app, not both.
 
 #### `extra_patches` (optional)
 

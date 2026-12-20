@@ -39,8 +39,18 @@ list_repo_branches() {
   jq -r '
     .patch_repos
     | to_entries
-    | map(.value | "\(.repo)|\(.branch | ascii_downcase)|\(.pin_patch_tag // "")")
+    | map(.value | ("\(.repo)|\(.branch | ascii_downcase)|\(.pin_patch_tag // "")"),
+      ((.additional_patch_repos // [])[] | "\(.)|main|"))
     | unique[]
+  ' "$CONFIG_FILE"
+}
+
+# Primary releases are keyed by app; additional stable releases by repo slug.
+resolved_repo_versions() {
+  jq -c --argjson tags "$1" '
+    [.patch_repos | to_entries[] | .key as $app | .value |
+      {($app): $tags[(.repo + "|" + (.branch | ascii_downcase) + "|" + (.pin_patch_tag // ""))]},
+      ((.additional_patch_repos // [])[] | {(.): $tags[(. + "|main|")]})] | add
   ' "$CONFIG_FILE"
 }
 

@@ -32,7 +32,14 @@ if [ ! -f "$jar" ] || [ ! -f "$mpp" ]; then
   exit 1
 fi
 
-if [ -f "$TOOLS_DIR/patches-list.json" ] && jq -e '.generated == true' "$TOOLS_DIR/patches-list.json" >/dev/null 2>&1; then
+MULTI_SOURCE="$(jq -r --arg app "$APP_ID" '(.patch_repos[$app].additional_patch_repos // []) | length > 0' "${CONFIG_FILE:-config.json}")"
+if [ "$MULTI_SOURCE" = true ]; then
+  version="${RESOLVED_VERSION:-}"
+  if [ -z "$version" ] || { [ -n "$PINNED_VERSION" ] && [ "$PINNED_VERSION" != null ] && [ "$PINNED_VERSION" != "$version" ]; }; then
+    echo "::error::Missing or inconsistent verified multi-source version for $APP_ID"
+    exit 1
+  fi
+elif [ -f "$TOOLS_DIR/patches-list.json" ] && jq -e '.generated == true' "$TOOLS_DIR/patches-list.json" >/dev/null 2>&1; then
   versions="$(node .github/scripts/patch-metadata-runtime.js versions)"
   version="$(printf '%s\n' "$versions" | head -n1)"
   if [ -n "${RESOLVED_VERSION:-}" ] && [ "$version" != "$RESOLVED_VERSION" ]; then

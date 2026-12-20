@@ -28,15 +28,11 @@ fi
 
 # Resolve branch -> tag using the same helper as the build workflow.
 source .github/scripts/pipeline/lib/common.sh
+source .github/scripts/pipeline/lib/config.sh
 source .github/scripts/pipeline/resolve-tag.sh
 
 # Build a list of unique repo+branch pairs from config.json.
-REPO_PAIRS="$(jq -r '
-  .patch_repos
-  | to_entries
-  | map(.value | "\(.repo)|\(.branch | ascii_downcase)|\(.pin_patch_tag // "")")
-  | unique[]
-' "$CONFIG_FILE")"
+REPO_PAIRS="$(list_repo_branches)"
 
 # Resolve a tag for each unique repo+branch pair.
 declare -A REPO_TAGS
@@ -52,9 +48,7 @@ TAGS_JSON='{}'
 for selector in "${!REPO_TAGS[@]}"; do
   TAGS_JSON="$(jq -c --arg key "$selector" --arg tag "${REPO_TAGS[$selector]}" '. + {($key): $tag}' <<<"$TAGS_JSON")"
 done
-REPO_VERSIONS="$(jq -c --argjson tags "$TAGS_JSON" '
-  .patch_repos | to_entries | map({(.key): $tags[(.value.repo + "|" + (.value.branch | ascii_downcase) + "|" + (.value.pin_patch_tag // ""))]}) | add
-' "$CONFIG_FILE")"
+REPO_VERSIONS="$(resolved_repo_versions "$TAGS_JSON")"
 
 CLI_REPO="$(jq -r '.cli.repo' "$CONFIG_FILE")"
 CLI_BRANCH="$(jq -r '.cli.branch' "$CONFIG_FILE")"

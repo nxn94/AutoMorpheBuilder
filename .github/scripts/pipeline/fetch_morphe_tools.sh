@@ -37,6 +37,7 @@ set -Eeuo pipefail
 
 . "$(dirname "$0")/lib/common.sh"
 . "$(dirname "$0")/lib/json.sh"
+. "$(dirname "$0")/lib/config.sh"
 . "$(dirname "$0")/lib/github.sh"
 . "$(dirname "$0")/lib/checksums.sh"
 
@@ -359,4 +360,6 @@ fi
 json_set_output apkeditor_jar "$APKEDITOR_JAR_PATH"
 log "Downloaded APKEditor ${APKEDITOR_TAG}: ${APKEDITOR_ASSET}"
 # Resolve only after exact tool downloads and integrity checks succeed.
-node "$(dirname "$0")/../patch-metadata-runtime.js" resolve
+if [ -z "${APP_ID:-}" ] || [ "$(app_config "$APP_ID" '(.additional_patch_repos // []) | length > 0')" != true ]; then
+  node "$(dirname "$0")/../patch-metadata-runtime.js" resolve
+fi

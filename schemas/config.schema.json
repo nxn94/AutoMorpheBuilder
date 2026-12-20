@@ -106,6 +106,13 @@
           "maximum": 99,
           "description": "Optional. Lowest Android API level (e.g. 30 for Android 11) the patches support. A downloaded APK whose own minSdkVersion is lower is discarded and the next source or APKPure variant is tried; if every download is too old the build fails with a \"Wrong build\" message. The patch list's own minSdk is not used (it may not describe the APK's minSdkVersion). Changing this rebuilds only this app."
         },
+        "additional_patch_repos": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
+          "description": "Optional. Additional patch bundles to manage in patches.json and include in APK compatibility checks. Uses each source's latest stable release. Do not combine with extra_patches."
+        },
         "extra_patches": {
           "type": "object",
           "propertyNames": { "pattern": "^[^/\\s:]+/[^/\\s]+$" },

@@ -4,22 +4,21 @@ const { compareVersionsDesc } = require('./build-plan');
 // Text grammar from morphe-desktop 2.0.0 ListPatchesCommand, exercised
 // against captured upstream output. Never recover a partially parsed list.
 const VERSION = /^[0-9]+(?:\.[0-9]+)+(?:[-+][A-Za-z0-9][A-Za-z0-9._+-]*)?$/;
+// Other apps in a bundle can publish Android versionNames the downloader cannot select.
+const LISTED_VERSION = /^v?[0-9][A-Za-z0-9. _+:()/-]*$/;
 function parseListPatches(stdout) {
   const lines = stdout.replace(/\r\n/g, '\n').split('\n');
   if (/^INFO: Morphe data root: .+ \(JAR-adjacent\)$/.test(lines[0])) lines.shift();
   if (lines[0]?.startsWith('INFO: Index: ')) lines[0] = lines[0].slice(6);
   let i = 0;
   const patches = [];
-  const names = new Set();
-  const fail = () => { throw new Error(`Malformed CLI metadata output at line ${i + 1}`); };
+  const fail = () => { throw new Error(`Malformed CLI metadata output near line ${i + 1}`); };
   const take = (re) => { const m = lines[i++]?.match(re); if (!m) fail(); return m[1]; };
   const blanks = () => { while (i < lines.length && !lines[i].trim()) i++; };
   blanks();
   while (i < lines.length) {
     if (Number(take(/^Index: (\d+)$/)) !== patches.length) fail();
     const name = take(/^Name: (\S.*)$/);
-    if (names.has(name)) fail();
-    names.add(name);
     const description = lines[i]?.startsWith('Description: ') ? take(/^Description: (.*)$/) : undefined;
     const use = take(/^Enabled: (true|false)$/) === 'true';
     let options = '';
@@ -41,6 +40,7 @@ function parseListPatches(stdout) {
     else compatiblePackages.push({ packageName: '(universal)', unrestricted: true, targets: [] });
     while (hasPackages && lines[i]?.startsWith('\tPackage name: ')) {
       const packageName = take(/^\tPackage name: ([A-Za-z][\w]*(?:\.[\w]+)+|\(universal\))$/);
+      const formFactor = lines[i]?.startsWith('\tForm factor: ') ? take(/^\tForm factor: ([A-Z][A-Z0-9_]*)$/) : undefined;
       const targets = [];
       let unrestricted = true;
       if (lines[i] === '\tCompatible versions:') {
@@ -48,7 +48,7 @@ function parseListPatches(stdout) {
         unrestricted = false;
         while (lines[i]?.startsWith('\t\t')) {
           const version = lines[i++].slice(2);
-          if (!VERSION.test(version)) fail();
+          if (!LISTED_VERSION.test(version)) fail();
           targets.push({ version });
         }
         if (!targets.length) fail();
@@ -67,7 +67,7 @@ function parseListPatches(stdout) {
         }
         if (!seen.size) fail();
       }
-      compatiblePackages.push({ packageName, ...(unrestricted ? { unrestricted: true } : {}), targets });
+      compatiblePackages.push({ packageName, ...(formFactor ? { formFactor } : {}), ...(unrestricted ? { unrestricted: true } : {}), targets });
     }
     if (!compatiblePackages.length) fail();
     patches.push({ name, ...(description === undefined ? {} : { description }), use, ...(options ? { options } : {}), compatiblePackages });
@@ -93,10 +93,8 @@ function metadataUsable(list) {
     }
   }
   let usable = patches.length === 0;
-  const names = new Set();
   for (const patch of patches) {
-    if (!patch || typeof patch.name !== 'string' || !patch.name || (list.generated && names.has(patch.name))) malformed();
-    names.add(patch.name);
+    if (!patch || typeof patch.name !== 'string' || !patch.name) malformed();
     const compat = Object.hasOwn(patch, 'compatiblePackages') ? patch.compatiblePackages : patch.compatible_packages;
     if (compat === undefined) malformed();
     if (patch.default != null && typeof patch.default !== 'boolean') malformed();
@@ -181,7 +179,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
   async function resolve(options) {
     const { repo, tag, cli } = options;
     if (!tag) throw new Error(`No resolved tag for ${repo}`);
-    const key = JSON.stringify([repo, tag, cli, options.mppPath, options.jarPath]);
+    const key = JSON.stringify([repo, tag, cli, options.mppPath, options.jarPath, options.bundleOnly, options.outputMpp]);
     if (!results.has(key)) results.set(key, (async () => {
       const source = parsePatchSource(repo);
       // GitLab keeps the same two-step shape as GitHub: the exact tagged raw
@@ -191,7 +189,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
       // from the generic package registry, the only route that publishes a
       // per-file SHA-256 for `verifiedAsset` to enforce.
       if (source.host === 'gitlab') {
-        const gitlabRaw = await request(gitlabRawFileUrl(source, tag, 'patches-list.json'), { optional: true });
+        const gitlabRaw = options.bundleOnly ? absent : await request(gitlabRawFileUrl(source, tag, 'patches-list.json'), { optional: true });
         if (gitlabRaw !== absent && metadataUsable(gitlabRaw)) {
           log(`[metadata] ${repo}@${tag}: raw`);
           return { status: 'ready', provenance: 'raw', list: gitlabRaw };
@@ -206,14 +204,14 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
         log(`[metadata] ${repo}@${tag}: mpp (${cli.repo}@${cli.tag})`);
         return { status: 'ready', provenance: 'mpp', list: derived };
       }
-      const raw = await request(`https://raw.githubusercontent.com/${repo}/${encodeURIComponent(tag)}/patches-list.json`, { optional: true });
+      const raw = options.bundleOnly ? absent : await request(`https://raw.githubusercontent.com/${repo}/${encodeURIComponent(tag)}/patches-list.json`, { optional: true });
       let list = raw;
       let provenance = 'raw';
       let release;
       if (list === absent || !metadataUsable(list)) {
         release = await request(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`);
         if (!Array.isArray(release?.assets)) throw new Error('Malformed metadata release assets');
-        const asset = release.assets.find((a) => a.name === 'patches-list.json');
+        const asset = !options.bundleOnly && release.assets.find((a) => a.name === 'patches-list.json');
         list = asset ? await requestAsset(asset) : absent;
         provenance = 'release';
       }
@@ -234,7 +232,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
   return resolve;
 }
 
-async function deriveMetadata({ repo, tag, cli, release, request, requestAsset = (asset, options) => request(asset.browser_download_url, options), toolsDir = './tools', mppPath, jarPath,
+async function deriveMetadata({ repo, tag, cli, release, request, requestAsset = (asset, options) => request(asset.browser_download_url, options), toolsDir = './tools', mppPath, jarPath, outputMpp,
   execImpl = require('node:util').promisify(require('node:child_process').execFile) }) {
   const fs = require('node:fs');
   const path = require('node:path');
@@ -268,9 +266,11 @@ async function deriveMetadata({ repo, tag, cli, release, request, requestAsset =
     // a disposable directory; never load user state from a normal CLI home.
     const runJar = path.join(scratch, 'morphe-desktop.jar');
     fs.copyFileSync(jar, runJar);
+    const env = Object.fromEntries(['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL']
+      .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
     async function listing(extra = []) {
       const { stdout, stderr } = await execImpl('java', ['-jar', runJar, 'list-patches', `--patches=${mpp}`, '-p', '-v', '--with-descriptions=false', ...extra],
-        { cwd: scratch, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
+        { cwd: scratch, env, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
       if (/Exception|Error|FAIL/.test(stderr || '')) throw new Error(`CLI incompatible with ${repo}@${tag}`);
       return parseListPatches(stdout);
     }
@@ -278,21 +278,36 @@ async function deriveMetadata({ repo, tag, cli, release, request, requestAsset =
     // CLI display drops experimental targets and then prints an empty target
     // set exactly like unrestricted compatibility. Consult -x only to remove
     // that ambiguity; its extra versions are never enabled or selected.
-    if (stable.patches.some((p) => p.compatiblePackages.some((c) => c.unrestricted))) {
-      return reconcileExperimental(stable, await listing(['-x']));
-    }
-    return stable;
+    const list = stable.patches.some((p) => p.compatiblePackages.some((c) => c.unrestricted))
+      ? reconcileExperimental(stable, await listing(['-x'])) : stable;
+    if (outputMpp) fs.copyFileSync(mpp, outputMpp);
+    return list;
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 }
 
 function reconcileExperimental(stable, all) {
   if (stable.patches.length !== all.patches.length) throw new Error('Inconsistent CLI metadata output');
-  return { ...stable, patches: stable.patches.map((patch, i) => {
-    const other = all.patches[i];
-    if (other.name !== patch.name || other.use !== patch.use || other.compatiblePackages.length !== patch.compatiblePackages.length) throw new Error('Inconsistent CLI metadata output');
-    return { ...patch, compatiblePackages: patch.compatiblePackages.map((c, j) => {
-      const full = other.compatiblePackages[j];
-      if (full.packageName !== c.packageName || c.targets.some((t) => !full.targets.some((v) => v.version === t.version))) throw new Error('Inconsistent CLI metadata output');
+  // The CLI can reorder same-named patches between invocations. Match their
+  // declarations, not the ordinal printed by list-patches.
+  const key = (patch) => JSON.stringify([patch.name, patch.use, patch.options,
+    patch.compatiblePackages.map((c) => JSON.stringify([c.packageName, c.formFactor])).sort()]);
+  const byKey = new Map();
+  for (const patch of all.patches) {
+    const identity = key(patch);
+    if (!byKey.has(identity)) byKey.set(identity, []);
+    byKey.get(identity).push(patch);
+  }
+  return { ...stable, patches: stable.patches.map((patch) => {
+    const group = byKey.get(key(patch));
+    if (!group?.length) throw new Error(`Inconsistent CLI metadata output at patch ${patch.name}`);
+    if (group.length > 1) throw new Error(`Ambiguous CLI metadata output at patch ${patch.name}`);
+    const [other] = group.splice(0, 1);
+    const remaining = [...other.compatiblePackages];
+    return { ...patch, compatiblePackages: patch.compatiblePackages.map((c) => {
+      const index = remaining.findIndex((full) => full.packageName === c.packageName && full.formFactor === c.formFactor
+        && c.targets.every((t) => full.targets.some((v) => v.version === t.version)));
+      if (index < 0) throw new Error(`Inconsistent CLI metadata output for ${patch.name} on ${c.packageName}`);
+      const [full] = remaining.splice(index, 1);
       return c.unrestricted && !full.unrestricted ? { ...c, unrestricted: false } : c;
     }) };
   }) };
@@ -320,7 +335,7 @@ function generatedVersions(list, appId, choices = {}, pin = '') {
   const compat = patches.map((p) => p.compatiblePackages === null
     ? { unrestricted: true, targets: [] } : p.compatiblePackages.find((c) => matchesPackage(c.packageName, appId)));
   const restricted = compat.filter((c) => !c.unrestricted)
-    .map((c) => c.targets.filter((t) => !t.isExperimental).map((t) => t.version));
+    .map((c) => c.targets.filter((t) => !t.isExperimental && VERSION.test(t.version)).map((t) => t.version));
   if (pin) {
     if (!VERSION.test(pin) || restricted.some((targets) => !targets.includes(pin))) throw new Error(`Pinned version ${pin} incompatible with enabled patches for ${appId}`);
     return [pin];
@@ -328,6 +343,36 @@ function generatedVersions(list, appId, choices = {}, pin = '') {
   if (!restricted.length) return []; // unrestricted never means implicit latest
   return [...new Set(restricted.reduce((a, b) => a.filter((v) => b.includes(v))))]
     .sort(compareVersionsDesc);
+}
+function commonVersions(sources, appId, pin = '') {
+  let candidates = pin ? [pin] : null;
+  let enabled = false;
+  if (pin && !VERSION.test(pin)) throw new Error(`Invalid pinned version ${pin}`);
+  for (const { repo, list, choices = {} } of sources) {
+    if (!list.generated) throw new Error(`Verified bundle metadata required for ${repo}`);
+    const patches = effectivePatches(list, appId, choices);
+    if (!list.patches.some((p) => p.compatiblePackages === null || p.compatiblePackages.some((c) => matchesPackage(c.packageName, appId)))) {
+      throw new Error(`${repo} has no patches for ${appId}`);
+    }
+    enabled ||= patches.length > 0;
+    for (const patch of patches) {
+      const matches = patch.compatiblePackages?.filter((c) => matchesPackage(c.packageName, appId)) || [];
+      const exact = matches.filter((c) => c.packageName === appId);
+      // We do not know the APK's form factor until download, so require a version common to its declared variants.
+      for (const compat of (exact.length ? exact : matches)) {
+        if (compat.unrestricted) continue;
+        const versions = new Set(compat.targets.filter((t) => !t.isExperimental && VERSION.test(t.version)).map((t) => t.version));
+        candidates = candidates === null ? [...versions] : candidates.filter((v) => versions.has(v));
+        if (!candidates.length) {
+          throw new Error(pin ? `Pinned version ${pin} is incompatible with ${repo}: ${patch.name}`
+            : `No common compatible APK version for ${appId}; constraints conflict at ${repo}: ${patch.name}`);
+        }
+      }
+    }
+  }
+  if (!enabled) throw new Error(`No enabled patches for ${appId}`);
+  if (candidates === null) throw new Error(`All enabled patches for ${appId} are unrestricted; set pin_version`);
+  return candidates.sort(compareVersionsDesc);
 }
 function structuredPackages(patch) {
   const raw = patch.compatiblePackages ?? patch.compatible_packages ?? null;
@@ -402,4 +447,4 @@ function enableArgs(list, appId, choices, { honorOptIns = false, options = {}, w
   const base = baseEnableArgs(list, appId, choices, honorOptIns);
   return Object.keys(options).length ? optionEnableArgs(list, appId, choices, base, options, warn) : base;
 }
-module.exports = { matchesPackage, reconcileExperimental, generatedVersions, enableArgs, optionArg, parseListPatches, VERSION, metadataUsable, createMetadataResolver, deriveMetadata, atomicWrite };
+module.exports = { matchesPackage, reconcileExperimental, generatedVersions, commonVersions, enableArgs, optionArg, parseListPatches, VERSION, metadataUsable, createMetadataResolver, deriveMetadata, atomicWrite };
