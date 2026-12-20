@@ -2,22 +2,21 @@
 'use strict';
 
 /**
- * Thin CLI over `patch-source.js` for the shell pipeline. Keeps the GitLab
+ * Thin CLI over `patch-source.js` for the shell pipeline. Keeps non-GitHub
  * lookup in one tested place instead of duplicating curl + jq across
  * `resolve-tag.sh`, `download_morphe_tools.sh` and `fetch_morphe_tools.sh`.
  *
  *   node patch-source-runtime.js host <repo>
- *       -> "github" | "gitlab"
+ *       -> "github" | "gitlab" | "codeberg"
  *   node patch-source-runtime.js tag <repo> [branch]
  *       -> the resolved patches tag (e.g. v1.54.0)
  *   node patch-source-runtime.js mpp <repo> <tag>
- *       -> "<file-name>\t<url>\t<sha256>" for the digest-verified bundle
+ *       -> "<file-name>\t<url>\t<sha256>" for the caller to download and verify
  *
- * Every command exits non-zero with a single-line reason on failure; nothing
- * here can emit an unverified bundle.
+ * Every command exits non-zero with a single-line reason on failure.
  */
 
-const { parsePatchSource, resolvePatchBundle } = require('./patch-source');
+const { parsePatchSource, resolvePatchBundle, resolvePatchTag } = require('./patch-source');
 
 async function request(url, { binary = false } = {}) {
   const parsed = new URL(url);
@@ -41,8 +40,7 @@ async function run(argv, { requestImpl = request, out = console.log } = {}) {
   if (mode === 'host') return out(source.host);
   if (source.host === 'github') throw new Error(`patch-source-runtime ${mode} is only for non-GitHub sources; ${repo} is on GitHub`);
   if (mode === 'tag') {
-    const bundle = await resolvePatchBundle(source, { branch: arg || 'main', request: requestImpl });
-    return out(bundle.tag_name);
+    return out(await resolvePatchTag(source, { branch: arg || 'main', request: requestImpl }));
   }
   if (mode === 'mpp') {
     if (!arg) throw new Error('mpp requires a tag');

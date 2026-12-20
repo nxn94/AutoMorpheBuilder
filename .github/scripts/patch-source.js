@@ -217,7 +217,7 @@ function codebergChecksum(bytes, name, individual) {
   return rows[0];
 }
 
-async function resolveCodebergBundle(source, { tag, branch = 'main', request }) {
+async function resolveCodebergRelease(source, { tag, branch = 'main', request }) {
   const usable = r => r && r.draft === false && Array.isArray(r.assets)
     && typeof r.tag_name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+/-]*$/.test(r.tag_name)
     && !r.tag_name.split('/').some(part => !part || part === '.' || part === '..');
@@ -241,14 +241,18 @@ async function resolveCodebergBundle(source, { tag, branch = 'main', request }) 
   }
   const assets = release.assets.filter(a => MPP_FILE.test(a?.name));
   if (assets.length !== 1) throw new Error('Expected exactly one patches-*.mpp attachment on Codeberg');
-  const asset = codebergAsset(source, release.tag_name, assets[0]);
+  return { release, asset: codebergAsset(source, release.tag_name, assets[0]) };
+}
+
+async function resolveCodebergBundle(source, options) {
+  const { release, asset } = await resolveCodebergRelease(source, options);
   if (typeof asset.digest === 'string' && /^sha256:[a-f0-9]{64}$/.test(asset.digest)) {
     return { tag_name: release.tag_name, assets: [{ ...asset, url: asset.browser_download_url }] };
   }
   const sidecar = release.assets.find(a => a?.name === `${asset.name}.sha256`);
   const sums = sidecar || release.assets.find(a => a?.name === 'SHA256SUMS.txt' || a?.name === 'SHA256SUMS');
   if (!sums) throw new Error(`Codeberg release ${release.tag_name} is missing a SHA-256 checksum attachment`);
-  const bytes = await request(codebergAsset(source, release.tag_name, sums).browser_download_url, { binary: true });
+  const bytes = await options.request(codebergAsset(source, release.tag_name, sums).browser_download_url, { binary: true });
   const digest = codebergChecksum(bytes, asset.name, Boolean(sidecar));
   return { tag_name: release.tag_name, assets: [{ ...asset, url: asset.browser_download_url, digest: `sha256:${digest}` }] };
 }
@@ -257,6 +261,11 @@ function resolvePatchBundle(source, options) {
   if (source.host === 'gitlab') return resolveGitlabBundle(source, options);
   if (source.host === 'codeberg') return resolveCodebergBundle(source, options);
   throw new Error('Bundle resolver requires a GitLab or Codeberg source');
+}
+
+async function resolvePatchTag(source, options) {
+  if (source.host === 'codeberg') return (await resolveCodebergRelease(source, options)).release.tag_name;
+  return (await resolvePatchBundle(source, options)).tag_name;
 }
 
 module.exports = {
@@ -279,4 +288,5 @@ module.exports = {
   codebergReleaseApi,
   codebergRawFileUrl,
   resolvePatchBundle,
+  resolvePatchTag,
 };

@@ -140,7 +140,7 @@ Optional `GITLAB_TOKEN` repository secret: gitlab.com rate-limits its unauthenti
 
 ##### Codeberg patch sources
 
-Attach exactly one `patches-*.mpp` to a published Forgejo release. The builder requires a SHA-256 digest from the asset or a release attachment named `<bundle>.sha256`, `SHA256SUMS`, or `SHA256SUMS.txt`. A checksum list must name the exact bundle. A missing or mismatched checksum fails verification. `pin_patch_tag` selects an exact published release tag.
+Attach exactly one `patches-*.mpp` to a published Forgejo release. To build, the release must provide a SHA-256 digest on the asset or a release attachment named `<bundle>.sha256`, `SHA256SUMS`, or `SHA256SUMS.txt`. A checksum list must name the exact bundle. A missing or mismatched checksum blocks the build, even if the release publishes metadata that can be synced separately. `pin_patch_tag` selects an exact published release tag.
 
 For GitLab and Codeberg, `main` prefers stable and other channels prefer prereleases, falling back when no preferred release is found. Single-source selection sync can use `patches-list.json` at the exact tag or derive metadata from the verified bundle. Managed sources use the verified `.mpp` for compatibility. Release notes are read from the resolved tag when available.
 

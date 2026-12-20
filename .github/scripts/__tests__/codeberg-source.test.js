@@ -47,6 +47,17 @@ test('Codeberg refuses missing checksums, unrelated entries, and foreign asset U
   }
 });
 
+test('an unchecked release can resolve a tag for raw metadata sync but cannot supply a bundle', async () => {
+  const release = cb('v1.0');
+  release.assets.splice(1, 1);
+  const out = jest.fn();
+  const requestImpl = async (url) => url.includes('?') ? [release] : release;
+  await run(['tag', repo, 'main'], { requestImpl, out });
+  expect(out).toHaveBeenCalledWith('v1.0');
+  await expect(run(['mpp', repo, 'v1.0'], { requestImpl, out })).rejects.toThrow(/missing a SHA-256/);
+  expect(out).toHaveBeenCalledTimes(1);
+});
+
 test('managed Codeberg metadata consumes the exact checksummed release bundle', async () => {
   const derive = jest.fn(async () => ({ patches: [{ name: 'Theme', compatiblePackages: null }] }));
   const resolve = createMetadataResolver({ derive, log: () => {}, fetchImpl: async (url) => {
