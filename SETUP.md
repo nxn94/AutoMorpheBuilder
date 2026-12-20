@@ -133,7 +133,7 @@ You can refresh the buttons without building another APK: in your fork, go to **
 
 Choose **8a** or **8b**. [`config.json`](docs/configuration.md) controls which apps to build and where their patches come from. [`patches.json`](docs/configuration.md#patch-metadata-and-selections) controls individual patches. Never put secrets in either file.
 
-When a change to `config.json` lands on your fork's `main` branch, GitHub Actions automatically runs **Update patches.json from upstream repos**. It syncs missing app/repo entries, even if another app already uses that repo, and keeps your existing patch choices. To refresh patch names for sources you already use, run that workflow manually from the **Actions** tab. This workflow does not build APKs.
+When a change to `config.json` lands on your fork's `main` or `dev` branch, GitHub Actions automatically runs **Update patches.json from upstream repos** on that branch. It refreshes patch lists, including branch-only changes and repos already used by another app, and keeps your existing choices for matching patches. You can also run it manually from the **Actions** tab. This workflow does not build APKs.
 
 ### 8a. Use the Web UI
 
@@ -150,7 +150,7 @@ When a change to `config.json` lands on your fork's `main` branch, GitHub Action
 ### Use more than one patch repository for an app
 
 1. In `config.json`, keep the app's primary `repo` and `branch`. Add the other sources under [**Additional patch repositories** (`additional_patch_repos`)](docs/configuration.md#additional_patch_repos-optional). Use this instead of `extra_patches` for that app.
-2. Commit `config.json` to your fork's `main` and wait for **Update patches.json from upstream repos** to finish. Then open the refreshed `patches.json`. Each repo has its own patch toggles for the app, even when two repos use the same patch name.
+2. Set each extra repo's branch if needed (`main` is the default). Commit `config.json` to your fork's `main` or `dev` and wait for **Update patches.json from upstream repos** to finish. Then open `patches.json` on that branch. Each repo has its own patch toggles, even when two repos use the same patch name.
 3. Save your choices and run **Build Morphe-patched apps**. The builder chooses the newest APK version supported by all enabled patches. If no version works with that combination, [check the conflicting patch](docs/troubleshooting.md#no-common-compatible-apk-version) before trying again.
 
 ### Other settings

@@ -334,11 +334,17 @@ function validateConfig(config) {
     if ('additional_patch_repos' in entry) {
       const additional = entry.additional_patch_repos;
       if (!Array.isArray(additional) || !additional.length) {
-        issues.push({ level: 'error', appId, message: 'additional_patch_repos must be a non-empty array of patch repository slugs.' });
+        issues.push({ level: 'error', appId, message: 'additional_patch_repos must be a non-empty array of repo slugs or { repo, branch } objects.' });
       } else {
         const seen = new Set([String(entry.repo).toLowerCase()]);
-        for (const repo of additional) {
+        for (const source of additional) {
           try {
+            if (typeof source !== 'string' && (!source || typeof source !== 'object' || Array.isArray(source)
+              || Object.keys(source).some((key) => key !== 'repo' && key !== 'branch')
+              || typeof source.branch !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(source.branch))) {
+              throw new Error('Each additional patch source must be a repo slug or { repo, branch } with a valid branch.');
+            }
+            const repo = typeof source === 'string' ? source : source.repo;
             parsePatchSource(repo);
             const key = repo.toLowerCase();
             if (seen.has(key)) throw new Error(`Duplicate patch repository in additional_patch_repos: ${repo}`);

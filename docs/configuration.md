@@ -144,11 +144,11 @@ Optional `GITLAB_TOKEN` repository secret: gitlab.com rate-limits its unauthenti
 
 ##### Moving an app to a different patch repo
 
-Edit the app's existing `patch_repos` entry and change `repo` (and `branch` / `pin_patch_tag` if needed) in the same commit. The next push to `main`:
+Edit the app's existing `patch_repos` entry and change `repo` (and `branch` / `pin_patch_tag` if needed) in the same commit. On the next push to `main` or `dev`:
 
-1. `update-patches.yml` detects the relocation — the destination repo *already exists* in `patches.json` (carrying other apps like `mimo` next to `hoo-dles/morphe-patches`) doesn't matter; the gate opens on a relocated app just as it does on a brand-new repo (`scripts/detect-new-repos.js`, unit-tested in `.github/scripts/__tests__/detect-new-repos.test.js`).
+1. `update-patches.yml` refreshes the assignments on a `config.json` push to `main` or `dev`, even if the destination repo already carries patches for other apps.
 2. `sync-patches.sh` rebuilds the section under the destination repo. For each app under that destination, it looks up the user's existing per-patch toggles — first in the destination's own entry, then falling back to the entry under any other repo where the app lives. Explicit `false` toggles (e.g. `Disable telemetry: false`) are preserved across the move.
-3. After merge, the trailing `ACTIVE_REPOS` filter drops the now-unreferenced source repo (`heval99/morphe-patches`), leaving the app's toggles intact under the new repo.
+3. Sync removes the old assignment, leaving the app's matching toggles under the new repo.
 
 Manual backstop: `workflow_dispatch` on `update-patches.yml` re-runs sync unconditionally; use it if a push trigger hasn't landed.
 
@@ -217,12 +217,14 @@ Keep the app's primary `repo` and `branch`, then add other bundles to the same a
   "name": "youtube",
   "repo": "MorpheApp/morphe-patches",
   "branch": "dev",
-  "additional_patch_repos": ["heval99/Heval-Morphe-Patches"]
+  "additional_patch_repos": [
+    { "repo": "heval99/Heval-Morphe-Patches", "branch": "main" }
+  ]
 }
 ```
 
-- List each source once. Use GitHub `owner/repo` or GitLab `gitlab:owner/project` (top-level projects only). Additional repos use the `main` release selector, which prefers the latest stable release. `branch` and `pin_patch_tag` still apply only to the primary repo.
-- After pushing `config.json` to your fork's `main`, **Update patches.json from upstream repos** imports patches applicable to the app from each source, including sources already used by another app. Selections stay under `repo → Android package ID → patch name`, even if bundles share a patch name. New toggles follow the bundle's enabled defaults. Set `true` to enable a patch or `false` to disable it, then commit the updated `patches.json`. Run the workflow manually to refresh existing assignments.
+- List each source once. Use GitHub `owner/repo` or GitLab `gitlab:owner/project` (top-level projects only). A bare repo slug still means `main` (stable preferred). Use `{ "repo": "owner/repo", "branch": "dev" }` to prefer prereleases for that source. This is a release selector, not a checkout of a Git branch. The app-level `branch` and `pin_patch_tag` still apply only to the primary repo.
+- On `config.json` pushes to `main` or `dev`, **Update patches.json from upstream repos** refreshes `patches.json` on the same branch. Selections stay under `repo → Android package ID → patch name`. Extra repos are grouped next to the primary where possible; a shared repo block only appears once. Matching toggles are preserved and new patches follow the bundle's enabled defaults. Set `true` to enable a patch or `false` to disable it, then commit `patches.json`. Use manual dispatch to refresh without editing config.
 - Each bundle must provide at least one patch for the app (a universal patch counts). The builder chooses the newest non-experimental APK version supported by every enabled patch across the bundles. Disabled and unrestricted patches add no version constraint. At least one patch must be enabled, and if all enabled patches are unrestricted, set `pin_version`. A pin must pass the same compatibility check. If there is no shared version, the app is skipped with a compatibility error instead of falling back to the primary bundle.
 - The build uses the same resolved bundle tags as the compatibility check. A new additional bundle release can trigger an app rebuild. `patch_options` still applies only to the primary bundle.
 - Use either `additional_patch_repos` or `extra_patches` for an app, not both.

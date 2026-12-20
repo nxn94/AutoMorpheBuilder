@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { additionalTags } = require('./build-plan');
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -48,8 +49,8 @@ function appFingerprint(config, patches, appId, cliVersion, pipeline, versions =
   const entry = config.patch_repos[appId];
   return fingerprint({ appId, app: entry, patches: patches[entry.repo]?.[appId] || {},
     architecture: config.preferred_arch || '', cli: config.cli, cliVersion, pipeline,
-    ...(entry.additional_patch_repos?.length ? { additionalSources: Object.fromEntries(entry.additional_patch_repos
-      .map((repo) => [repo, { tag: versions[repo] || '', patches: patches[repo]?.[appId] || {} }])) } : {}),
+    ...(entry.additional_patch_repos?.length ? { additionalSources: Object.fromEntries(Object.entries(additionalTags(entry, versions))
+      .map(([repo, tag]) => [repo, { tag: tag || '', patches: patches[repo]?.[appId] || {} }])) } : {}),
     ...(config.honor_patch_opt_ins === true ? { honorPatchOptIns: true } : {}) });
 }
 

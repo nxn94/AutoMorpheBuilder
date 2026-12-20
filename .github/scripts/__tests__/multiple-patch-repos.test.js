@@ -5,6 +5,11 @@ const { commonVersions, parseListPatches, reconcileExperimental } = require('../
 const { multiSourcePlan } = require('../multi-source-patches');
 const { extraBundlePath } = require('../extra-patches');
 const { detectChanges } = require('../../../scripts/detect-new-repos');
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { buildMatrix } = require('../build-plan');
 
 const app = 'org.example.app';
 const primary = 'a/patches';
@@ -23,9 +28,47 @@ test('sync keeps independent choices for the same patch name in separate bundles
   });
 });
 
-test('adding an already-known repo to an app triggers a metadata refresh', () => {
+test('adding an already-known repo to an app creates a missing assignment', () => {
   const patches = { [primary]: { [app]: {} }, [secondary]: { 'org.example.other': {} } };
   expect(detectChanges(config, patches)).toMatchObject({ hasMissingApps: true, hasRelocatedApps: false });
+});
+
+test('sync keeps a shared primary and its later app’s extras adjacent without losing toggles', () => {
+  const other = 'org.example.other';
+  const first = 'org.example.first';
+  const unrelated = 'c/patches';
+  const grouped = { patch_repos: {
+    [first]: { repo: primary }, [other]: { repo: unrelated }, [app]: config.patch_repos[app],
+  } };
+  const choices = { [primary]: { [first]: { First: true }, [app]: { A: false } },
+    [unrelated]: { [other]: { B: false } }, [secondary]: { [app]: { A: true } } };
+  const result = syncSelections(grouped, choices, versions, {});
+  expect(result).toEqual(choices);
+  expect(Object.keys(result)).toEqual([primary, secondary, unrelated]);
+});
+
+test('one secondary repo can resolve different branches for different apps', () => {
+  const other = 'org.example.other';
+  const mixed = { patch_repos: {
+    [app]: { repo: primary, branch: 'main', additional_patch_repos: [{ repo: secondary, branch: 'dev' }] },
+    [other]: { repo: primary, branch: 'main', additional_patch_repos: [secondary] },
+  } };
+  const tags = { [`${primary}|main|`]: 'v1', [`${secondary}|main|`]: 'v2', [`${secondary}|dev|`]: 'v3-dev' };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'patch-sources-'));
+  try {
+    const file = path.join(dir, 'config.json');
+    fs.writeFileSync(file, JSON.stringify(mixed));
+    const output = spawnSync('bash', ['-ec', 'source .github/scripts/pipeline/lib/config.sh; list_repo_branches; resolved_repo_versions "$1"',
+      'test', JSON.stringify(tags)], { encoding: 'utf8', env: { ...process.env, CONFIG_FILE: file } });
+    expect(output.stderr).toBe('');
+    expect(output.status).toBe(0);
+    const lines = output.stdout.trim().split('\n');
+    const resolved = JSON.parse(lines.pop());
+    expect(lines).toEqual(Object.keys(tags).sort());
+    expect(buildMatrix(mixed, resolved).map(({ extraTags }) => extraTags)).toEqual([{ [secondary]: 'v3-dev' }, { [secondary]: 'v2' }]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('selects the newest shared version, ignoring disabled and unrestricted patches', () => {

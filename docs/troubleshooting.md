@@ -193,15 +193,11 @@ The run's `Could not download` annotation lists why each source failed.
 
 **Fix:** re-run `update-patches.yml` with `workflow_dispatch`; it starts again from the latest commit.
 
-## `update-patches` says "No new patch repos; skipping sync" after moving an app's `repo` in `config.json`
+## `patches.json` did not update after a `config.json` edit
 
-**Symptom:** you changed one app's `patch_repos[*].repo` to a different `owner/repo` and pushed to `main`, but `update-patches.yml` logs "No new patch repos in config.json; skipping sync" and `patches.json` is unchanged. If the destination repo is brand-new, no commit at all is produced; if the destination already exists in `patches.json` (because another app lives under it), the "skipping" notice fires and you lose your existing per-patch toggles for the moved app on the next sync.
+Check **Actions → Update patches.json from upstream repos** for a run on the branch that received the config push. Automatic sync runs on `main` and `dev`; a local edit, a browser download, or a push to another branch won't trigger it. On a successful run, no commit is needed if the patch lists and README links didn't change.
 
-**Cause:** `scripts/detect-new-repos.js` only flagged repos that did not yet appear in `patches.json`. Moving an app to a repo that already exists (e.g. re-pointing `com.sofascore.results` from `heval99/morphe-patches` to `hoo-dles/morphe-patches`, which already carries `com.getmimo`) didn't open the gate, so `sync-patches.sh` was skipped. Even when the gate did open, the old jq merge only read existing toggles from the destination repo's key and dropped any app moved across repos.
-
-**Fix on your current run:** trigger `update-patches.yml` via `workflow_dispatch` once. The script runs unconditionally on manual dispatch.
-
-**Fix in the repo:** the gate is now `scripts/detect-new-repos.js`'s pure `detectChanges` (case (a) — brand-new repo — *or* case (b) — relocated app), unit-tested in `.github/scripts/__tests__/detect-new-repos.test.js`. The merge is now `scripts/merge-patches.js` (`mergeRepoEntries`), unit-tested in `.github/scripts/__tests__/merge-patches.test.js`. Both fall back to existing toggles wherever they sit in `patches.json` so explicit `false` toggles survive the move. On the same push, `patches.json` syncs and the README tables regenerate.
+Older workflow versions only ran automatically on `main` and could skip metadata refresh when you changed a branch without adding a repo. Update the workflow or dispatch it manually on the branch you want to refresh. If a run failed, check **Sync patches.json** for upstream tag or metadata errors, or **Commit if changed** for push permissions or branch protection.
 
 ---
 

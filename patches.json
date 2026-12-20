@@ -397,6 +397,13 @@
       "Disable telemetry": true
     }
   },
+  "d0nj/morphe-patches": {
+    "org.mozilla.firefox": {
+      "Firefox Nightly in-app logo": true,
+      "Firefox Nightly app name": false,
+      "Firefox Nightly icon": true
+    }
+  },
   "jordanwoodson/lurk-morphe-patches": {
     "tv.twitch.android.app": {
       "Audio button in picture-in-picture": true,
@@ -519,13 +526,6 @@
       "Spoof app signature": false,
       "Spoof install source": false,
       "Unlock Business Premium": true
-    }
-  },
-  "d0nj/morphe-patches": {
-    "org.mozilla.firefox": {
-      "Firefox Nightly in-app logo": true,
-      "Firefox Nightly app name": false,
-      "Firefox Nightly icon": true
     }
   }
 }

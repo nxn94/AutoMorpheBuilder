@@ -110,8 +110,21 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
-          "description": "Optional. Additional patch bundles to manage in patches.json and include in APK compatibility checks. Uses each source's latest stable release. Do not combine with extra_patches."
+          "items": {
+            "oneOf": [
+              { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
+              {
+                "type": "object",
+                "required": ["repo", "branch"],
+                "additionalProperties": false,
+                "properties": {
+                  "repo": { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
+                  "branch": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" }
+                }
+              }
+            ]
+          },
+          "description": "Optional. Additional patch bundles to manage in patches.json and include in APK compatibility checks. A bare repo uses main; an object sets the release channel. Do not combine with extra_patches."
         },
         "extra_patches": {
           "type": "object",

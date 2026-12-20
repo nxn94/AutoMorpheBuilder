@@ -1,7 +1,7 @@
 'use strict';
 
 const { matchesPackage } = require('./patch-metadata');
-const { patchTag, patchSources } = require('./build-plan');
+const { patchTag, additionalTags, patchSources } = require('./build-plan');
 const { mergeRepoEntries } = require('../../scripts/merge-patches');
 
 function compatiblePackages(patch) {
@@ -17,12 +17,23 @@ function compatiblePackages(patch) {
 // An unavailable upstream preserves that app's complete previous selection.
 function* assignments(config, versions) {
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
-    const sources = patchSources(entry);
-    for (const [index, repo] of sources.entries()) {
-      const tag = index === 0 ? patchTag(appId, entry, versions) : versions[repo];
-      yield { appId, repo, tag, multi: sources.length > 1, key: `${repo}|${tag}` };
+    const sources = { [entry.repo]: patchTag(appId, entry, versions), ...additionalTags(entry, versions) };
+    for (const [repo, tag] of Object.entries(sources)) {
+      yield { appId, repo, tag, multi: Boolean(entry.additional_patch_repos?.length), key: `${repo}|${tag}` };
     }
   }
+}
+
+function orderSelections(config, selections) {
+  // A shared primary may appear before the app that adds a secondary.
+  const groups = new Map();
+  for (const entry of Object.values(config.patch_repos)) {
+    const [primary, ...secondary] = patchSources(entry);
+    if (!groups.has(primary)) groups.set(primary, new Set([primary]));
+    for (const repo of secondary) groups.get(primary).add(repo);
+  }
+  const ordered = new Set([...Array.from(groups.values()).flatMap((group) => [...group]), ...Object.keys(selections)]);
+  return Object.fromEntries([...ordered].filter((repo) => Object.hasOwn(selections, repo)).map((repo) => [repo, selections[repo]]));
 }
 
 function syncSelections(config, original, versions, lists) {
@@ -48,7 +59,7 @@ function syncSelections(config, original, versions, lists) {
     }
     (result[repo] ||= {})[appId] = selection || {};
   }
-  return result;
+  return orderSelections(config, result);
 }
 
 async function main() {
@@ -80,4 +91,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });
-module.exports = { syncSelections, compatiblePackages };
+module.exports = { syncSelections, compatiblePackages, orderSelections };

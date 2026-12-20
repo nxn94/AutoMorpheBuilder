@@ -28,29 +28,34 @@ list_app_ids() {
   jq -r '.patch_repos | keys[]' "$CONFIG_FILE"
 }
 
+# Shared jq selector for legacy slugs and explicit secondary repo/branch pairs.
+additional_repo_selectors='def additional_selectors:
+  (.additional_patch_repos // [])[] |
+  if type == "string" then "\(.)|main|" else "\(.repo)|\(.branch | ascii_downcase)|" end;'
+
 # list_repo_branches
-#   Emits "<repo>|<branch>|<pin_tag>" triples (one per unique repo). The
+#   Emits unique "<repo>|<branch>|<pin_tag>" triples. The
 #   third column is the optional pin_patch_tag from config.json (empty
 #   when not set). Used by check-versions and download_morphe_tools.
 #   Consumers that only need repo+branch can keep using `read -r repo _`
 #   since bash silently discards the third field.
 list_repo_branches() {
   require_file "$CONFIG_FILE" >/dev/null || return 1
-  jq -r '
+  jq -r "$additional_repo_selectors"'
     .patch_repos
     | to_entries
     | map(.value | ("\(.repo)|\(.branch | ascii_downcase)|\(.pin_patch_tag // "")"),
-      ((.additional_patch_repos // [])[] | "\(.)|main|"))
+      additional_selectors)
     | unique[]
   ' "$CONFIG_FILE"
 }
 
-# Primary releases are keyed by app; additional stable releases by repo slug.
+# Primary releases are keyed by app; secondary releases by repo and branch.
 resolved_repo_versions() {
-  jq -c --argjson tags "$1" '
+  jq -c --argjson tags "$1" "$additional_repo_selectors"'
     [.patch_repos | to_entries[] | .key as $app | .value |
       {($app): $tags[(.repo + "|" + (.branch | ascii_downcase) + "|" + (.pin_patch_tag // ""))]},
-      ((.additional_patch_repos // [])[] | {(.): $tags[(. + "|main|")]})] | add
+      (additional_selectors | {(.): $tags[.]})] | add
   ' "$CONFIG_FILE"
 }
 

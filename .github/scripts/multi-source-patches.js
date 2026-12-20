@@ -2,17 +2,17 @@
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { patchSources, patchSlug, patchTag } = require('./build-plan');
+const { additionalTags, patchSources, patchSlug, patchTag } = require('./build-plan');
 const { commonVersions, createMetadataResolver, enableArgs } = require('./patch-metadata');
 const { readSelections } = require('./patch-metadata-runtime');
 const { extraBundlePath } = require('./extra-patches');
 
 async function multiSourcePlan({ appId, entry, repoVersions, cli, toolsDir, selections, materialize = false,
   primarySlug = patchSlug(appId, entry, repoVersions), jarPath = path.join(toolsDir, 'morphe-desktop.jar'),
-  resolveMetadata = createMetadataResolver(), warn = console.error }) {
+  extraTags = additionalTags(entry, repoVersions), resolveMetadata = createMetadataResolver(), warn = console.error }) {
   const sources = [];
   for (const [index, repo] of patchSources(entry).entries()) {
-    const tag = index === 0 ? patchTag(appId, entry, repoVersions) : repoVersions[repo];
+    const tag = index === 0 ? patchTag(appId, entry, repoVersions) : extraTags[repo];
     const extraMpp = index === 0 ? undefined : extraBundlePath(toolsDir, repo);
     if (!tag) throw new Error(`Missing resolved release tag for ${repo}`);
     const { list, status } = await resolveMetadata({ repo, tag, cli, toolsDir, bundleOnly: true,
@@ -36,7 +36,7 @@ async function main(env = process.env) {
   const config = JSON.parse(fs.readFileSync(env.CONFIG_FILE || 'config.json', 'utf8'));
   const entry = config.patch_repos[appId];
   const { versions, args } = await multiSourcePlan({ appId, entry,
-    repoVersions: { ...JSON.parse(env.EXTRA_PATCH_TAGS || '{}'), [appId]: PATCH_TAG },
+    repoVersions: { [appId]: PATCH_TAG }, extraTags: JSON.parse(env.EXTRA_PATCH_TAGS || '{}'),
     cli: { repo: CLI_REPO || config.cli.repo, tag: CLI_VERSION }, toolsDir: env.TOOLS_DIR || './tools',
     selections: readSelections(env.PATCHES_FILE), materialize: true, primarySlug: PATCH_SLUG, jarPath: env.CLI_JAR });
   if (versions[0] !== APK_VERSION) throw new Error(`APK version ${APK_VERSION} differs from the verified multi-source target ${versions[0]}`);

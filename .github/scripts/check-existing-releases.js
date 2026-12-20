@@ -175,11 +175,10 @@ function main() {
   const extraTags = resolveExtraTags(config);
   let matrix = buildMatrix(config, repoVersions).map((entry) => {
     const app = config.patch_repos[entry.appId];
-    const additional = app.additional_patch_repos || [];
     return { ...entry,
-      extraTags: { ...extraTags[entry.appId], ...Object.fromEntries(additional.map((repo) => [repo, repoVersions[repo]])) },
+      extraTags: { ...extraTags[entry.appId], ...entry.extraTags },
       buildFingerprint: appFingerprint(config, patches, entry.appId, process.env.CLI_VERSION || '', pipeline, repoVersions),
-      targetVersion: (additional.length ? '' : app.pin_version) || resolvedVersions[entry.appId]?.[0] || '',
+      targetVersion: (entry.extraTags ? '' : app.pin_version) || resolvedVersions[entry.appId]?.[0] || '',
     };
   });
 
