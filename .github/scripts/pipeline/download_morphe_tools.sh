@@ -179,7 +179,7 @@ while IFS='|' read -r repo tag slug; do
       log_error "Patches SHA-256 verification failed for ${repo}@${tag}: expected ${expected_sha}, got ${actual_sha}"
       exit 1
     fi
-    log "${asset_name} SHA-256 verified against ${repo}'s package registry digest (${actual_sha})"
+    log "${asset_name} SHA-256 verified against ${repo}'s published digest (${actual_sha})"
     mv "$scratch/$asset_name" "$mpp_dest"
     rm -rf "$scratch"
     continue

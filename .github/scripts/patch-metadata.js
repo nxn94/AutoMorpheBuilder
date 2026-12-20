@@ -121,7 +121,7 @@ function metadataUsable(list) {
   return usable;
 }
 
-const { parsePatchSource, resolveGitlabBundle, gitlabRawFileUrl } = require('./patch-source');
+const { parsePatchSource, resolvePatchBundle, gitlabRawFileUrl, codebergRawFileUrl } = require('./patch-source');
 
 const RELEASE_ASSET_API = /^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/releases\/assets\/\d+$/;
 
@@ -143,10 +143,11 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
           // fail a build; an optional token raises the ceiling. Never logged.
           const headers = parsed.hostname === 'api.github.com' && process.env.GH_TOKEN
             ? { Authorization: `Bearer ${process.env.GH_TOKEN}` }
-            : parsed.hostname === 'gitlab.com' && process.env.GITLAB_TOKEN
+            : !binary && parsed.hostname === 'gitlab.com' && process.env.GITLAB_TOKEN
               ? { 'PRIVATE-TOKEN': process.env.GITLAB_TOKEN } : {};
           if (accept) headers.Accept = accept;
-          const response = await fetchImpl(url, { signal: AbortSignal.timeout(120000), headers });
+          const response = await fetchImpl(url, { signal: AbortSignal.timeout(120000), headers,
+            ...(headers['PRIVATE-TOKEN'] ? { redirect: 'error' } : {}) });
           if (optional && response.status === 404) return absent;
           if (!response.ok) {
             retryable = response.status === 429 || response.status >= 500;
@@ -182,34 +183,29 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
     const key = JSON.stringify([repo, tag, cli, options.mppPath, options.jarPath, options.bundleOnly, options.outputMpp]);
     if (!results.has(key)) results.set(key, (async () => {
       const source = parsePatchSource(repo);
-      // GitLab keeps the same two-step shape as GitHub: the exact tagged raw
-      // patches-list.json first, then metadata derived from the digest-verified
-      // MPP. What has no GitLab equivalent is the middle step — GitLab's
-      // release assets are bare links with no digest — so the bundle is taken
-      // from the generic package registry, the only route that publishes a
-      // per-file SHA-256 for `verifiedAsset` to enforce.
-      if (source.host === 'gitlab') {
-        const gitlabRaw = options.bundleOnly ? absent : await request(gitlabRawFileUrl(source, tag, 'patches-list.json'), { optional: true });
-        if (gitlabRaw !== absent && metadataUsable(gitlabRaw)) {
+      if (source.host !== 'github') {
+        const rawUrl = source.host === 'gitlab' ? gitlabRawFileUrl : codebergRawFileUrl;
+        const raw = options.bundleOnly ? absent : await request(rawUrl(source, tag, 'patches-list.json'), { optional: true });
+        if (raw !== absent && metadataUsable(raw)) {
           log(`[metadata] ${repo}@${tag}: raw`);
-          return { status: 'ready', provenance: 'raw', list: gitlabRaw };
+          return { status: 'ready', provenance: 'raw', list: raw };
         }
         if (!cli?.repo || !cli?.tag) {
           log(`[metadata] ${repo}@${tag}: deferred; verified MPP + configured CLI required`);
           return { status: 'deferred', provenance: 'mpp', list: null };
         }
-        const bundle = await resolveGitlabBundle(source, { tag, branch: options.branch, request });
+        const bundle = await resolvePatchBundle(source, { tag, branch: options.branch, request });
         const derived = await derive({ ...options, release: bundle, request, requestAsset });
         if (!metadataUsable(derived)) throw new Error('Malformed metadata from CLI');
         log(`[metadata] ${repo}@${tag}: mpp (${cli.repo}@${cli.tag})`);
         return { status: 'ready', provenance: 'mpp', list: derived };
       }
-      const raw = options.bundleOnly ? absent : await request(`https://raw.githubusercontent.com/${repo}/${encodeURIComponent(tag)}/patches-list.json`, { optional: true });
+      const raw = options.bundleOnly ? absent : await request(`https://raw.githubusercontent.com/${source.projectPath}/${encodeURIComponent(tag)}/patches-list.json`, { optional: true });
       let list = raw;
       let provenance = 'raw';
       let release;
       if (list === absent || !metadataUsable(list)) {
-        release = await request(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`);
+        release = await request(`https://api.github.com/repos/${source.projectPath}/releases/tags/${encodeURIComponent(tag)}`);
         if (!Array.isArray(release?.assets)) throw new Error('Malformed metadata release assets');
         const asset = !options.bundleOnly && release.assets.find((a) => a.name === 'patches-list.json');
         list = asset ? await requestAsset(asset) : absent;

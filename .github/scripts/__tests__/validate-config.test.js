@@ -415,10 +415,10 @@ describe('patch source hosts', () => {
     expect(validateConfig(validConfig()).filter((i) => i.level === 'error')).toEqual([]);
   });
   test.each([
-    ['codeberg:owner/repo', 'Unsupported patch source host "codeberg"'],
-    ['gitlab:group/sub/project', 'repo must be'],
-    ['gitlab:owner', 'repo must be'],
-    ['https://gitlab.com/owner/project', 'repo must be'],
+    ['other:owner/repo', 'Unsupported patch source host "other"'],
+    ['codeberg:group/sub/project', 'supported project path'],
+    ['gitlab:owner', 'supported project path'],
+    ['https://gitlab.com/owner/project', 'Unsupported patch source host'],
   ])('%s is an error, not a silent pass', (repo, substring) => {
     expect(hasError(validateConfig(validConfig({ repo })), substring)).toBe(true);
   });

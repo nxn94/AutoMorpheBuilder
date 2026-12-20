@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * extra-patches.js — named patches from other GitHub patch sources.
+ * extra-patches.js — named patches from other patch sources.
  *
  * `patch_repos[app].extra_patches` is `{ "owner/repo": ["Patch name", ...] }`.
  * The check job pins each extra source to one release (`resolveExtraTags`) so
@@ -15,6 +15,7 @@
 
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
+const { parsePatchSource } = require('./patch-source');
 
 /** Hash the full identity: replacing separators can alias distinct repositories. */
 function extraBundlePath(toolsDir, repo) {
@@ -51,6 +52,10 @@ function extraPatchArgs(entry, mainRepo, toolsDir) {
 }
 
 function latestTag(repo) {
+  if (parsePatchSource(repo).host !== 'github') {
+    return execFileSync(process.execPath, [`${__dirname}/patch-source-runtime.js`, 'tag', repo, 'main'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
+  }
   return execFileSync('gh', ['release', 'view', '--repo', repo, '--json', 'tagName', '-q', '.tagName'],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }).trim();
 }

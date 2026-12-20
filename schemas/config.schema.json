@@ -6,6 +6,13 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["patch_repos", "cli"],
+  "definitions": {
+    "patchSource": {
+      "type": "string",
+      "pattern": "^(?:(?:codeberg:)?[A-Za-z0-9_][A-Za-z0-9_.+-]*/[A-Za-z0-9_][A-Za-z0-9_.+-]*|gitlab:[A-Za-z0-9_][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.+-]*)+)$",
+      "description": "GitHub owner/repo, GitLab gitlab:group[/subgroup]/project, or Codeberg codeberg:owner/repo."
+    }
+  },
   "properties": {
     "preferred_arch": {
       "type": "string",
@@ -76,14 +83,12 @@
           "description": "Release-name slug. Lowercase letters/digits/hyphens; used directly in GitHub release tags."
         },
         "repo": {
-          "type": "string",
-          "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$",
-          "description": "Patch source. A bare owner/repo slug is a GitHub repository (unchanged default); a gitlab:owner/project prefix selects a top-level gitlab.com project, whose patches-*.mpp is resolved and SHA-256-verified through the generic package registry. Subgroup paths and self-hosted GitLab instances are rejected."
+          "$ref": "#/definitions/patchSource"
         },
         "branch": {
           "type": "string",
           "pattern": "^[A-Za-z0-9._/-]+$",
-          "description": "Branch of the patch repo to fetch the patches-list.json + .mpp from."
+          "description": "Release channel: main prefers stable, dev prefers prereleases. This does not check out a Git branch."
         },
         "apkmirror_path": {
           "type": "string",
@@ -112,13 +117,13 @@
           "uniqueItems": true,
           "items": {
             "oneOf": [
-              { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
+              { "$ref": "#/definitions/patchSource" },
               {
                 "type": "object",
                 "required": ["repo", "branch"],
                 "additionalProperties": false,
                 "properties": {
-                  "repo": { "type": "string", "pattern": "^(gitlab:)?[^/\\s:]+/[^/\\s]+$" },
+                  "repo": { "$ref": "#/definitions/patchSource" },
                   "branch": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" }
                 }
               }
@@ -128,13 +133,13 @@
         },
         "extra_patches": {
           "type": "object",
-          "propertyNames": { "pattern": "^[^/\\s:]+/[^/\\s]+$" },
+          "propertyNames": { "$ref": "#/definitions/patchSource" },
           "additionalProperties": {
             "type": "array",
             "minItems": 1,
             "items": { "type": "string", "minLength": 1 }
           },
-          "description": "Optional. Named patches from other GitHub patch sources, applied in addition to the app's own: { \"owner/repo\": [\"Patch name\", ...] }. Each source's latest release is used (one release per run, shared by all apps) and SHA-256-verified like other patches bundles. Changing this rebuilds only this app; a new release of an extra source alone does not. GitLab sources are not supported here."
+          "description": "Optional. Named patches from other sources: { \"owner/repo\": [\"Patch name\", ...] }. Each source resolves one SHA-256-verified release per run. These patches do not participate in APK version selection."
         },
         "patch_options": {
           "type": "object",

@@ -17,9 +17,9 @@
  * here can emit an unverified bundle.
  */
 
-const { parsePatchSource, resolveGitlabBundle } = require('./patch-source');
+const { parsePatchSource, resolvePatchBundle } = require('./patch-source');
 
-async function request(url) {
+async function request(url, { binary = false } = {}) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
     throw new Error('Patch source lookups require credential-free HTTPS');
@@ -27,8 +27,8 @@ async function request(url) {
   const headers = process.env.GITLAB_TOKEN && parsed.hostname === 'gitlab.com'
     ? { 'PRIVATE-TOKEN': process.env.GITLAB_TOKEN } : {};
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60000), headers });
-    if (response.ok) return response.json();
+    const response = await fetch(url, { signal: AbortSignal.timeout(60000), headers, ...(headers['PRIVATE-TOKEN'] ? { redirect: 'error' } : {}) });
+    if (response.ok) return binary ? Buffer.from(await response.arrayBuffer()) : response.json();
     const retryable = response.status === 429 || response.status >= 500;
     if (!retryable || attempt === 2) throw new Error(`HTTP ${response.status} from ${parsed.hostname}${parsed.pathname}`);
     await new Promise((resolve) => setTimeout(resolve, 5000 * (attempt + 1)));
@@ -39,14 +39,14 @@ async function run(argv, { requestImpl = request, out = console.log } = {}) {
   const [mode, repo, arg] = argv;
   const source = parsePatchSource(repo);
   if (mode === 'host') return out(source.host);
-  if (source.host !== 'gitlab') throw new Error(`patch-source-runtime ${mode} is only for non-GitHub sources; ${repo} is on GitHub`);
+  if (source.host === 'github') throw new Error(`patch-source-runtime ${mode} is only for non-GitHub sources; ${repo} is on GitHub`);
   if (mode === 'tag') {
-    const bundle = await resolveGitlabBundle(source, { branch: arg || 'main', request: requestImpl });
+    const bundle = await resolvePatchBundle(source, { branch: arg || 'main', request: requestImpl });
     return out(bundle.tag_name);
   }
   if (mode === 'mpp') {
     if (!arg) throw new Error('mpp requires a tag');
-    const [asset] = (await resolveGitlabBundle(source, { tag: arg, request: requestImpl })).assets;
+    const [asset] = (await resolvePatchBundle(source, { tag: arg, request: requestImpl })).assets;
     return out(`${asset.name}\t${asset.url}\t${asset.digest.slice(7)}`);
   }
   throw new Error(`Unknown patch-source command "${mode}"`);

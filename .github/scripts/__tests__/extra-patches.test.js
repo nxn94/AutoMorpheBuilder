@@ -77,8 +77,9 @@ describe('validateConfig extra_patches', () => {
     expect(run({ [MORPHE]: ['Disable Play Store updates'] })).toEqual([]);
   });
 
-  test('rejects GitLab sources with a clear message', () => {
-    expect(run({ 'gitlab:o/p': ['X'] })[0]).toMatch(/not supported.*GitHub "owner\/repo"/);
+  test('accepts GitLab and Codeberg sources and rejects unknown hosts', () => {
+    expect(run({ 'gitlab:group/sub/p': ['X'], 'codeberg:o/p': ['Y'] })).toEqual([]);
+    expect(run({ 'other:o/p': ['X'] })[0]).toMatch(/Unsupported patch source host/);
   });
 
   test.each([

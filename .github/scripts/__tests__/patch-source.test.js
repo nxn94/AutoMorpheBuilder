@@ -31,10 +31,10 @@ describe('parsePatchSource', () => {
     expect(isGitHubSource('gitlab:johninnld/nl-morphe-patches')).toBe(false);
   });
   test.each([
-    ['gitlab:group/sub/project', /subgroup/i],
+    ['gitlab:group/../project', /project path/i],
     ['gitlab:owner', /project path/i],
     ['gitlab:', /project path/i],
-    ['codeberg:owner/repo', /Unsupported patch source host "codeberg"/],
+    ['other:owner/repo', /Unsupported patch source host "other"/],
     ['https://gitlab.com/johninnld/nl-morphe-patches', /Unsupported patch source host/],
     ['owner', /owner\/repo/],
     ['', /non-empty/],

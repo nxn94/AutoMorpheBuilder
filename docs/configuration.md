@@ -113,11 +113,15 @@ Must be unique across `patch_repos`. The schema enforces `^[a-z0-9][a-z0-9-]*$`;
 
 | | |
 |---|---|
-| Type | `string` (`owner/repo`, or `gitlab:owner/project`) |
+| Type | `string` (see source formats below) |
 | Required | yes |
 | Example | `"MorpheApp/morphe-patches"`, `"gitlab:johninnld/nl-morphe-patches"` |
 
-A bare `owner/repo` slug is a GitHub repository — the default, and what every existing entry means. A `gitlab:owner/project` prefix points at a top-level gitlab.com project instead (see [GitLab patch sources](#gitlab-patch-sources) below). The forge is encoded in this one string so the rest of the pipeline — `patches.json` keys, patch slugs, caches, README tables, relocation detection — keeps treating it as a single opaque identity.
+- GitHub: `owner/repo`.
+- GitLab.com: `gitlab:group/project` or `gitlab:group/subgroup/project`.
+- Codeberg: `codeberg:owner/repo`.
+
+Use the full source ID, including any prefix, as the key in `patches.json`. Use the same formats for primary repos, managed additional repos, and named extras. Self-hosted instances and full URLs are not supported.
 
 For a GitHub source the workflow:
 
@@ -129,18 +133,18 @@ The repo **must** publish `.mpp` artifacts. If it does not, the per-app `Preflig
 
 ##### GitLab patch sources
 
-`"repo": "gitlab:owner/project"` builds from a patches project hosted on gitlab.com. Roughly a dozen Morphe patch sources (around 60 apps) publish only there, and some patch an APK that no GitHub source handles — `com.alibaba.aliexpresshd` is the case this support was added for.
-
-What is supported, and why it is drawn this narrowly:
-
-1. **Top-level gitlab.com projects only.** `gitlab:owner/project`. Subgroup paths (`gitlab:group/sub/project`), other GitLab instances and other forges are rejected by `npm run validate:config` and by the resolver with a message naming the problem — never half-supported.
-2. **The patches bundle comes from the generic package registry**, not from GitLab's release assets. GitLab's release API returns asset links with **no digest field of any kind**, so a release-driven route could not be verified. The generic package registry publishes `file_sha256` per file (`GET /projects/:id/packages` → `GET /projects/:id/packages/:package_id/package_files`), and that digest is enforced byte-for-byte — exactly the gate `gh_asset_sha256` provides for GitHub. **A bundle with no `file_sha256`, more than one `patches-*.mpp` name, or no `patches-*.mpp` at all fails the build rather than being trusted.**
-3. **Tags are package versions.** With no `pin_patch_tag`, the newest generic package by `created_at` wins — a stable version on `branch: "main"`, a pre-release version on any other branch, mirroring the GitHub channel choice. The tag is reported as `v<version>` (e.g. package `1.54.0` → tag `v1.54.0`), which is also how these projects tag their git refs. `pin_patch_tag` matches a package version exactly; `v1.54.0` and `1.54.0` both address `1.54.0`.
-4. **Patch metadata uses the same two steps as GitHub:** the exact tagged `patches-list.json` via GitLab's raw-file route, then metadata derived from the digest-verified `.mpp` through the configured CLI. There is no GitLab equivalent of the middle "same release's `patches-list.json` asset" step, because that is the undigested route above.
+1. Publish one `patches-*.mpp` per version in GitLab's **generic package registry**. The builder checks the registry's `file_sha256`. Release links alone are not sufficient.
+2. Package versions resolve to `v<version>`. For example, `pin_patch_tag` values `v1.54.0` and `1.54.0` both address package version `1.54.0`.
 
 Optional `GITLAB_TOKEN` repository secret: gitlab.com rate-limits its unauthenticated API, and a shared runner IP can receive HTTP 429 (a persistent 429 fails the run rather than skipping patches). If builds hit this, create a personal access token on a free gitlab.com account with only the `read_api` scope and add it as a repository secret named `GITLAB_TOKEN`. The steps that query GitLab in `morphe-build.yml` and `update-patches.yml` pass it through; it is sent as a `PRIVATE-TOKEN` header to gitlab.com only and never logged. Without the secret the value is empty, no header is sent, and public projects are still queried anonymously. Tokens expire, so renew the secret when yours does.
 
-`cli.repo` is unchanged and remains a GitHub slug — morphe-desktop is only published there.
+##### Codeberg patch sources
+
+Attach exactly one `patches-*.mpp` to a published Forgejo release. The builder requires a SHA-256 digest from the asset or a release attachment named `<bundle>.sha256`, `SHA256SUMS`, or `SHA256SUMS.txt`. A checksum list must name the exact bundle. A missing or mismatched checksum fails verification. `pin_patch_tag` selects an exact published release tag.
+
+For GitLab and Codeberg, `main` prefers stable and other channels prefer prereleases, falling back when no preferred release is found. Single-source selection sync can use `patches-list.json` at the exact tag or derive metadata from the verified bundle. Managed sources use the verified `.mpp` for compatibility. Release notes are read from the resolved tag when available.
+
+`cli.repo` remains a GitHub slug; patch source formats do not apply to it.
 
 ##### Moving an app to a different patch repo
 
@@ -223,7 +227,7 @@ Keep the app's primary `repo` and `branch`, then add other bundles to the same a
 }
 ```
 
-- List each source once. Use GitHub `owner/repo` or GitLab `gitlab:owner/project` (top-level projects only). A bare repo slug still means `main` (stable preferred). Use `{ "repo": "owner/repo", "branch": "dev" }` to prefer prereleases for that source. This is a release selector, not a checkout of a Git branch. The app-level `branch` and `pin_patch_tag` still apply only to the primary repo.
+- List each source once. A string still means `main` (stable preferred). Use `{ "repo": "codeberg:owner/repo", "branch": "dev" }` to prefer prereleases for that source. This is a release selector, not a checkout of a Git branch. The app-level `branch` and `pin_patch_tag` still apply only to the primary repo.
 - On `config.json` pushes to `main` or `dev`, **Update patches.json from upstream repos** refreshes `patches.json` on the same branch. Selections stay under `repo → Android package ID → patch name`. Extra repos are grouped next to the primary where possible; a shared repo block only appears once. Matching toggles are preserved and new patches follow the bundle's enabled defaults. Set `true` to enable a patch or `false` to disable it, then commit `patches.json`. Use manual dispatch to refresh without editing config.
 - Each bundle must provide at least one patch for the app (a universal patch counts). The builder chooses the newest non-experimental APK version supported by every enabled patch across the bundles. Disabled and unrestricted patches add no version constraint. At least one patch must be enabled, and if all enabled patches are unrestricted, set `pin_version`. A pin must pass the same compatibility check. If there is no shared version, the app is skipped with a compatibility error instead of falling back to the primary bundle.
 - The build uses the same resolved bundle tags as the compatibility check. A new additional bundle release can trigger an app rebuild. `patch_options` still applies only to the primary bundle.
@@ -237,10 +241,10 @@ Keep the app's primary `repo` and `branch`, then add other bundles to the same a
 | Required | no |
 | Example | `{ "MorpheApp/morphe-patches": ["Disable Play Store updates"] }` |
 
-Applies the named patches from other patch sources in addition to the app's own `repo`, for example a universal patch that the app's patch repo doesn't ship. Each source is a GitHub `owner/repo` slug (GitLab sources are rejected by validation). If a source is the app's own `repo`, the names are simply enabled in its bundle.
+Applies named patches in addition to the app's primary selection, for example a universal patch that the primary repo doesn't ship. Keys use the same GitHub, GitLab, or Codeberg source IDs as `repo`. A separate source uses a verified release; if the key is the app's own `repo`, the names are enabled in its existing bundle.
 
 - **Release:** the `check-versions` job resolves each extra source's latest release once, so every app in a run uses the same release. If that lookup fails, the build looks up the latest release itself.
-- **Integrity:** the bundle's SHA-256 must match the digest GitHub serves for the release asset, as for other `.mpp` files. A missing digest, a mismatch, or any failure to fetch a listed bundle fails that app's build.
+- **Integrity:** the bundle must match the upstream SHA-256 from the release or package registry. A missing digest, a mismatch, or any failure to fetch a listed bundle fails that app's build.
 - **Rebuilds:** changing `extra_patches` rebuilds that app only. A new release of an extra source does not rebuild anything on its own; apps pick it up the next time they rebuild.
 - **Version resolution:** supported versions and the compatibility probe consider only the app's own bundle. Extra patches are not part of them, so use patches that are not tied to specific app versions.
 - Apps without the field behave exactly as before.

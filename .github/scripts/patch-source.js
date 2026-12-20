@@ -4,8 +4,8 @@
  * Patch-source addressing: which forge a `patch_repos[*].repo` value points at,
  * and how its patches bundle is located and verified.
  *
- * A bare `owner/repo` is GitHub, exactly as before. A `gitlab:owner/project`
- * prefix selects gitlab.com. Encoding the forge in the existing `repo` string
+ * A bare `owner/repo` is GitHub. `gitlab:` and `codeberg:` select the public
+ * forges. Encoding the forge in the existing `repo` string
  * keeps one identity flowing through `patches.json` keys, `patchSlug`, caches,
  * README tables and `detect-new-repos.js` untouched — only the functions that
  * build URLs parse it.
@@ -17,33 +17,31 @@
  * satisfy the integrity gate that `gh_asset_sha256` provides on GitHub. Every
  * function here fails closed when a digest is missing.
  *
- * Pure except `resolveGitlabBundle`, which takes an injected `request`.
+ * Codeberg uses Forgejo release attachments and publisher SHA-256 files.
  */
 
 const GITLAB_API = 'https://gitlab.com/api/v4';
+const CODEBERG = 'https://codeberg.org';
 
-/** gitlab.com top-level project path: `owner/project`, no subgroups. */
-const GITLAB_PROJECT = /^[A-Za-z0-9_.][A-Za-z0-9_.+-]*\/[A-Za-z0-9_.][A-Za-z0-9_.+-]*$/;
-const GITHUB_SLUG = /^[^/\s]+\/[^/\s]+$/;
+const NAMESPACE = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
+const GITHUB_SLUG = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*\/[A-Za-z0-9_][A-Za-z0-9_.+-]*$/;
 const SHA256 = /^[a-f0-9]{64}$/;
-const MPP_FILE = /^patches-.*\.mpp$/;
+const MPP_FILE = /^patches-[A-Za-z0-9._+-]+\.mpp$/;
 /** A version with a pre-release part: 1.2.3-dev.4, 1.2.3-rc1, 1.2.3-beta. */
 const PRERELEASE = /[-+]/;
 
 /** Forges this builder can verify end to end. */
-const SUPPORTED_HOSTS = ['github', 'gitlab'];
+const SUPPORTED_HOSTS = ['github', 'gitlab', 'codeberg'];
+const SOURCE_FORMAT = 'owner/repo, gitlab:group[/subgroup]/project, or codeberg:owner/repo';
 
 /**
  * Parse a `repo` value into `{ host, repo, projectPath }`.
  *
- * Throws with an actionable message for anything unsupported rather than
- * half-supporting it: an unknown `host:` prefix, or a GitLab path with
- * subgroups (`group/sub/project`), whose generic package registry and raw
- * file routes we have not verified.
+ * Only fixed forge hosts are supported; repo values are identities, not URLs.
  */
 function parsePatchSource(repo) {
   if (typeof repo !== 'string' || !repo) {
-    throw new Error('Patch source must be a non-empty "owner/repo" or "gitlab:owner/project" string');
+    throw new Error(`Patch source must be a non-empty string: ${SOURCE_FORMAT}`);
   }
   const colon = repo.indexOf(':');
   if (colon === -1) {
@@ -52,20 +50,17 @@ function parsePatchSource(repo) {
   }
   const host = repo.slice(0, colon);
   const projectPath = repo.slice(colon + 1);
-  if (!SUPPORTED_HOSTS.includes(host)) {
-    throw new Error(`Unsupported patch source host "${host}" in "${repo}". Supported: a bare "owner/repo" GitHub slug, or "gitlab:owner/project".`);
+  if (host === 'github' || !SUPPORTED_HOSTS.includes(host)) {
+    throw new Error(`Unsupported patch source host "${host}" in "${repo}". Supported: ${SOURCE_FORMAT}.`);
   }
-  if (host === 'github') {
-    if (!GITHUB_SLUG.test(projectPath)) throw new Error(`Patch source "${repo}" is not an "owner/repo" GitHub slug`);
-    return { host: 'github', repo, projectPath };
+  const parts = projectPath.split('/');
+  if (parts.length < 2 || (host === 'codeberg' && parts.length !== 2) || !parts.every(part => NAMESPACE.test(part))) {
+    throw new Error(`Patch source "${repo}" is not a supported project path. Expected ${SOURCE_FORMAT}.`);
   }
-  if (!GITLAB_PROJECT.test(projectPath)) {
-    throw new Error(`Patch source "${repo}" is not a supported GitLab project path. AutoMorpheBuilder supports top-level gitlab.com projects ("gitlab:owner/project"); subgroup paths and self-hosted instances are not supported.`);
-  }
-  return { host: 'gitlab', repo, projectPath };
+  return { host, repo, projectPath };
 }
 
-/** True when `repo` addresses something other than GitHub. */
+/** True when `repo` addresses GitHub. */
 function isGitHubSource(repo) {
   return parsePatchSource(repo).host === 'github';
 }
@@ -197,9 +192,77 @@ async function resolveGitlabBundle(source, { tag = '', branch = 'main', request 
   return gitlabBundle(source, pkg, file);
 }
 
+function codebergReleaseApi(source, tag) {
+  return `${CODEBERG}/api/v1/repos/${source.projectPath}/releases${tag ? `/tags/${encodeURIComponent(tag)}` : ''}`;
+}
+
+function codebergRawFileUrl(source, tag, file) {
+  return `${CODEBERG}/${source.projectPath}/raw/tag/${encodeURIComponent(tag)}/${encodeURIComponent(file)}`;
+}
+
+function codebergAsset(source, tag, asset) {
+  const url = `${CODEBERG}/${source.projectPath}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(asset.name)}`;
+  if (asset.browser_download_url !== url) throw new Error(`Unexpected Codeberg asset URL for ${asset.name}`);
+  return asset;
+}
+
+function codebergChecksum(bytes, name, individual) {
+  const text = bytes.toString('utf8');
+  const rows = text.split(/\r?\n/).flatMap(line => {
+    const match = /^([a-fA-F0-9]{64})[ \t]+\*?(.+)$/.exec(line);
+    return match?.[2] === name || match?.[2] === `./${name}` ? [match[1].toLowerCase()] : [];
+  });
+  if (individual && /^[a-fA-F0-9]{64}$/.test(text.trim())) return text.trim().toLowerCase();
+  if (rows.length !== 1) throw new Error(`Expected one SHA-256 checksum for ${name}`);
+  return rows[0];
+}
+
+async function resolveCodebergBundle(source, { tag, branch = 'main', request }) {
+  const usable = r => r && r.draft === false && Array.isArray(r.assets)
+    && typeof r.tag_name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+/-]*$/.test(r.tag_name)
+    && !r.tag_name.split('/').some(part => !part || part === '.' || part === '..');
+  const hasMpp = r => r.assets.some(a => MPP_FILE.test(a?.name));
+  let release;
+  if (tag) {
+    release = await request(codebergReleaseApi(source, tag));
+    if (!usable(release) || release.tag_name !== tag) throw new Error(`No published Codeberg release for ${tag}`);
+  } else {
+    let fallback;
+    for (let page = 1; page <= 10; page++) {
+      const list = await request(`${codebergReleaseApi(source)}?limit=50&page=${page}`);
+      if (!Array.isArray(list)) throw new Error('Malformed Codeberg releases response');
+      const candidates = list.filter(r => usable(r) && hasMpp(r));
+      fallback ||= candidates[0];
+      release = candidates.find(r => (r.prerelease === true || /(?:^|[-.])(?:dev|alpha|beta|rc)(?:[.\d-]|$)/i.test(r.tag_name)) === (branch !== 'main'));
+      if (release || list.length < 50) break;
+    }
+    release ||= fallback;
+    if (!release) throw new Error('No Codeberg release with a patches-*.mpp attachment');
+  }
+  const assets = release.assets.filter(a => MPP_FILE.test(a?.name));
+  if (assets.length !== 1) throw new Error('Expected exactly one patches-*.mpp attachment on Codeberg');
+  const asset = codebergAsset(source, release.tag_name, assets[0]);
+  if (typeof asset.digest === 'string' && /^sha256:[a-f0-9]{64}$/.test(asset.digest)) {
+    return { tag_name: release.tag_name, assets: [{ ...asset, url: asset.browser_download_url }] };
+  }
+  const sidecar = release.assets.find(a => a?.name === `${asset.name}.sha256`);
+  const sums = sidecar || release.assets.find(a => a?.name === 'SHA256SUMS.txt' || a?.name === 'SHA256SUMS');
+  if (!sums) throw new Error(`Codeberg release ${release.tag_name} is missing a SHA-256 checksum attachment`);
+  const bytes = await request(codebergAsset(source, release.tag_name, sums).browser_download_url, { binary: true });
+  const digest = codebergChecksum(bytes, asset.name, Boolean(sidecar));
+  return { tag_name: release.tag_name, assets: [{ ...asset, url: asset.browser_download_url, digest: `sha256:${digest}` }] };
+}
+
+function resolvePatchBundle(source, options) {
+  if (source.host === 'gitlab') return resolveGitlabBundle(source, options);
+  if (source.host === 'codeberg') return resolveCodebergBundle(source, options);
+  throw new Error('Bundle resolver requires a GitLab or Codeberg source');
+}
+
 module.exports = {
   GITLAB_API,
   SUPPORTED_HOSTS,
+  SOURCE_FORMAT,
   parsePatchSource,
   isGitHubSource,
   gitlabProjectId,
@@ -213,4 +276,7 @@ module.exports = {
   selectGitlabMppFile,
   gitlabBundle,
   resolveGitlabBundle,
+  codebergReleaseApi,
+  codebergRawFileUrl,
+  resolvePatchBundle,
 };

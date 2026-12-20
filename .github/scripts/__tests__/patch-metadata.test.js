@@ -363,8 +363,8 @@ describe('GitLab patch sources', () => {
   test('an unsupported source is rejected before any request is made', async () => {
     const fetchImpl = jest.fn();
     const resolve = createMetadataResolver({ fetchImpl, retryDelay: 0, log: () => {} });
-    await expect(resolve({ repo: 'gitlab:group/sub/project', tag: 'v1', cli })).rejects.toThrow(/subgroup/i);
-    await expect(resolve({ repo: 'codeberg:owner/repo', tag: 'v1', cli })).rejects.toThrow(/Unsupported patch source host/);
+    await expect(resolve({ repo: 'gitlab:group/../project', tag: 'v1', cli })).rejects.toThrow(/project path/i);
+    await expect(resolve({ repo: 'other:owner/repo', tag: 'v1', cli })).rejects.toThrow(/Unsupported patch source host/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

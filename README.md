@@ -20,7 +20,7 @@ Forking for personal use is encouraged. To add or remove an app, edit `config.js
 
 **[Open AutoMorpheBuilder UI](https://nxn94.github.io/AutoMorpheBuilder-UI/)** to load, edit and validate `config.json` and `patches.json` in your browser. Download the edited files and commit them to your fork; the UI does not automatically save changes back to GitHub or run builds. Signing secrets belong in GitHub Actions, not in the UI or either JSON file. See [SETUP.md](SETUP.md) for the full setup.
 
-To use multiple patch repositories for one app, set [`additional_patch_repos`](docs/configuration.md#additional_patch_repos-optional). Each repo has its own patch toggles, and the builder picks the newest APK version supported by all enabled patches.
+Patch sources can come from GitHub, [GitLab.com](docs/configuration.md#gitlab-patch-sources), or [Codeberg](docs/configuration.md#codeberg-patch-sources). To mix sources for one app, set [`additional_patch_repos`](docs/configuration.md#additional_patch_repos-optional). Each source has its own toggles, and the builder picks the newest APK version supported by all enabled patches.
 
 > [!IMPORTANT]
 > **Legal and security notice.** This project downloads and modifies third-party Android applications using Google Play, APKMirror, APKPure and upstream patch repositories. You are responsible for ensuring that downloading, modifying and distributing the resulting APKs complies with each app's license, terms of service, and the laws of your jurisdiction. Builds fetch stock APKs from upstream sources and publish patched APKs as GitHub Release assets in the repository running the workflow. Forking and automated signing do not grant redistribution rights.
