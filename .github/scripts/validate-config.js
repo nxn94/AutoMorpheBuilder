@@ -70,6 +70,7 @@ const KNOWN_APP_KEYS = new Set([
   'min_sdk',
   'display_name',
   'extra_patches',
+  'additional_patch_repos',
   'patch_options',
 ]);
 
@@ -109,10 +110,6 @@ function patchOptionsErrors(options) {
 
 /** owner/repo slug — used by every <owner>/<repo> entry. */
 const REPO_RE = /^[^/\s]+\/[^/\s]+$/;
-
-/** Patch source: a bare GitHub slug, or `<host>:owner/project`. The host is
- * only shape-checked here; parsePatchSource decides which hosts exist. */
-const PATCH_SOURCE_RE = /^(?:[a-z][a-z0-9]*:)?[^/\s:]+\/[^/\s]+$/;
 
 /** APKMirror path — `publisher/package-name`, no slashes beyond the one. */
 const APK_PATH_RE = /^[^/\s]+\/[^/\s]+$/;
@@ -310,23 +307,36 @@ function validateConfig(config) {
       }
     }
 
-    // repo — a bare "owner/repo" GitHub slug, or "gitlab:owner/project".
-    // parsePatchSource is the single authority on what the pipeline can
-    // actually address and verify; anything else is rejected here rather
-    // than failing an hour into the matrix.
-    if (typeof entry.repo !== 'string' || !PATCH_SOURCE_RE.test(entry.repo)) {
-      issues.push({
-        level: 'error',
-        appId,
-        message:
-          `repo must be an "owner/repo" slug or "gitlab:owner/project" ` +
-          `(no extra slashes, no whitespace). Got: ${JSON.stringify(entry.repo)}.`,
-      });
-    } else {
-      try {
-        parsePatchSource(entry.repo);
-      } catch (error) {
-        issues.push({ level: 'error', appId, message: error.message });
+    try {
+      parsePatchSource(entry.repo);
+    } catch (error) {
+      issues.push({ level: 'error', appId, message: `repo: ${error.message}` });
+    }
+
+    if ('additional_patch_repos' in entry) {
+      const additional = entry.additional_patch_repos;
+      if (!Array.isArray(additional) || !additional.length) {
+        issues.push({ level: 'error', appId, message: 'additional_patch_repos must be a non-empty array of repo slugs or { repo, branch } objects.' });
+      } else {
+        const seen = new Set([String(entry.repo).toLowerCase()]);
+        for (const source of additional) {
+          try {
+            if (typeof source !== 'string' && (!source || typeof source !== 'object' || Array.isArray(source)
+              || Object.keys(source).some((key) => key !== 'repo' && key !== 'branch')
+              || typeof source.branch !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(source.branch))) {
+              throw new Error('Each additional patch source must be a repo slug or { repo, branch } with a valid branch.');
+            }
+            const repo = typeof source === 'string' ? source : source.repo;
+            parsePatchSource(repo);
+            const key = repo.toLowerCase();
+            if (seen.has(key)) throw new Error(`Duplicate patch repository in additional_patch_repos: ${repo}`);
+            seen.add(key);
+          } catch (error) {
+            issues.push({ level: 'error', appId, message: error.message });
+          }
+        }
+        if ('extra_patches' in entry) issues.push({ level: 'error', appId,
+          message: 'Use either additional_patch_repos or extra_patches for an app, not both.' });
       }
     }
 
@@ -408,7 +418,7 @@ function validateConfig(config) {
       }
     }
 
-    // extra_patches (optional): { "owner/repo": ["Patch name", ...] }, GitHub only
+    // extra_patches (optional): { "repo": ["Patch name", ...] }
     if ('extra_patches' in entry) {
       const extra = entry.extra_patches;
       if (extra === null || typeof extra !== 'object' || Array.isArray(extra)) {
@@ -419,20 +429,10 @@ function validateConfig(config) {
         });
       } else {
         for (const [source, names] of Object.entries(extra)) {
-          if (source.includes(':')) {
-            issues.push({
-              level: 'error',
-              appId,
-              message:
-                `extra_patches source "${source}" is not supported: extra patch ` +
-                `bundles must be GitHub "owner/repo" slugs (GitLab only works as the app's own repo).`,
-            });
-          } else if (!REPO_RE.test(source)) {
-            issues.push({
-              level: 'error',
-              appId,
-              message: `extra_patches source "${source}" must be an "owner/repo" slug (no extra slashes, no whitespace).`,
-            });
+          try {
+            parsePatchSource(source);
+          } catch (error) {
+            issues.push({ level: 'error', appId, message: `extra_patches source: ${error.message}` });
           }
           if (!Array.isArray(names) || names.length === 0 ||
               names.some((name) => typeof name !== 'string' || name.length === 0)) {
@@ -495,7 +495,6 @@ module.exports = {
   KNOWN_TOP_LEVEL,
   KNOWN_APP_KEYS,
   REPO_RE,
-  PATCH_SOURCE_RE,
   APK_PATH_RE,
   NAME_RE,
   PACKAGE_ID_RE,

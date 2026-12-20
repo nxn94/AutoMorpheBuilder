@@ -60,9 +60,7 @@ TAGS_JSON='{}'
 for selector in "${!REPO_TAGS[@]}"; do
   TAGS_JSON="$(jq -c --arg key "$selector" --arg tag "${REPO_TAGS[$selector]}" '. + {($key): $tag}' <<<"$TAGS_JSON")"
 done
-REPO_VERSIONS="$(jq -c --argjson tags "$TAGS_JSON" '
-  .patch_repos | to_entries | map({(.key): $tags[(.value.repo + "|" + (.value.branch | ascii_downcase) + "|" + (.value.pin_patch_tag // ""))]}) | add
-' "$CONFIG_FILE")"
+REPO_VERSIONS="$(resolved_repo_versions "$TAGS_JSON")"
 MATRIX_WITH_TAGS="$(REPO_VERSIONS="$REPO_VERSIONS" node "$(dirname "$0")/../build-plan.js")"
 
 # --- decide + emit -------------------------------------------------------

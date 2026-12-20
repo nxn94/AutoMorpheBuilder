@@ -37,6 +37,7 @@ set -Eeuo pipefail
 
 . "$(dirname "$0")/lib/common.sh"
 . "$(dirname "$0")/lib/json.sh"
+. "$(dirname "$0")/lib/config.sh"
 . "$(dirname "$0")/lib/github.sh"
 . "$(dirname "$0")/lib/checksums.sh"
 
@@ -81,8 +82,8 @@ MPP_DEST="$TOOLS_DIR/${PATCH_SLUG}.mpp"
 PATCH_HOST="$(node "$(dirname "$0")/../patch-source-runtime.js" host "$PATCH_REPO")"
 MPP_ASSET_URL=""
 if [ "$PATCH_HOST" != "github" ]; then
-  # Non-GitHub sources resolve their bundle and its per-file SHA-256 from the
-  # forge's own package registry. Unlike the GitHub route below there is no
+  # Non-GitHub sources resolve a bundle and its published SHA-256.
+  # Unlike the GitHub route below there is no
   # "no digest available" fallback: an unverifiable bundle fails the build.
   bundle="$(node "$(dirname "$0")/../patch-source-runtime.js" mpp "$PATCH_REPO" "$PATCH_TAG")" || {
     log_error "${PATCH_REPO}@${PATCH_TAG}: could not resolve a verifiable patches bundle."
@@ -161,7 +162,7 @@ verify_or_fetch_mpp() {
 
   log "Downloading patches from ${repo}@${tag}..."
   if [ -n "$MPP_ASSET_URL" ]; then
-    # Non-GitHub source: the registry download URL resolved above. The
+    # Non-GitHub source: the forge download URL resolved above. The
     # post-download SHA check below is the only gate, and it is mandatory.
     if ! with_retry 3 5 curl -fsSL --proto '=https' --tlsv1.2 \
         -o "$dest" -- "$MPP_ASSET_URL"; then
@@ -359,4 +360,6 @@ fi
 json_set_output apkeditor_jar "$APKEDITOR_JAR_PATH"
 log "Downloaded APKEditor ${APKEDITOR_TAG}: ${APKEDITOR_ASSET}"
 # Resolve only after exact tool downloads and integrity checks succeed.
-node "$(dirname "$0")/../patch-metadata-runtime.js" resolve
+if [ -z "${APP_ID:-}" ] || [ "$(app_config "$APP_ID" '(.additional_patch_repos // []) | length > 0')" != true ]; then
+  node "$(dirname "$0")/../patch-metadata-runtime.js" resolve
+fi

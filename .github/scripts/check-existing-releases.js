@@ -173,15 +173,25 @@ function main() {
     ? JSON.parse(fs.readFileSync(path.join(TOOLS_DIR, 'supported-versions.json'), 'utf8')) : {};
   // Every app in this run uses the same release of each extra patch source.
   const extraTags = resolveExtraTags(config);
-  let matrix = buildMatrix(config, repoVersions).map((entry) => ({
-    ...entry, extraTags: extraTags[entry.appId] || {}, buildFingerprint: appFingerprint(config, patches, entry.appId, process.env.CLI_VERSION || '', pipeline), targetVersion: config.patch_repos[entry.appId].pin_version || resolvedVersions[entry.appId]?.[0] || '',
-  }));
+  let matrix = buildMatrix(config, repoVersions).map((entry) => {
+    const app = config.patch_repos[entry.appId];
+    return { ...entry,
+      extraTags: { ...extraTags[entry.appId], ...entry.extraTags },
+      buildFingerprint: appFingerprint(config, patches, entry.appId, process.env.CLI_VERSION || '', pipeline, repoVersions),
+      targetVersion: (entry.extraTags ? '' : app.pin_version) || resolvedVersions[entry.appId]?.[0] || '',
+    };
+  });
 
   // Apps the compat probe dropped can't build on this CLI, forced or not.
   // The file is written only after the probe has passed the run as a whole.
   const compatFailedPath = path.join(TOOLS_DIR, 'compat-failed.json');
   const compatFailed = fs.existsSync(compatFailedPath) ? JSON.parse(fs.readFileSync(compatFailedPath, 'utf8')) : [];
   matrix = withoutCompatFailures(matrix, compatFailed);
+  for (const entry of matrix) {
+    if (config.patch_repos[entry.appId].additional_patch_repos?.length && !entry.targetVersion) {
+      throw new Error(`Missing verified multi-source target for ${entry.appId}`);
+    }
+  }
   setOutput('compat-failed', JSON.stringify(compatFailed));
 
   // Manual run limited to named apps. After the compat filter, so a dropped

@@ -1,5 +1,19 @@
 'use strict';
 
+function additionalSources(entry) {
+  return (entry.additional_patch_repos || []).map((source) => typeof source === 'string'
+    ? { repo: source, branch: 'main' } : { repo: source.repo, branch: source.branch.toLowerCase() });
+}
+
+function patchSources(entry) {
+  return [entry.repo, ...additionalSources(entry).map(({ repo }) => repo)];
+}
+
+function additionalTags(entry, versions) {
+  return Object.fromEntries(additionalSources(entry).map(({ repo, branch }) => [repo,
+    versions[`${repo}|${branch}|`] ?? (branch === 'main' ? versions[repo] : undefined)]));
+}
+
 const crypto = require('node:crypto');
 
 // App-keyed maps preserve independent selectors. Repo-keyed maps remain
@@ -23,6 +37,7 @@ function buildMatrix(config, versions) {
     patchBranch: (entry.branch || 'main').toLowerCase(),
     patchTag: patchTag(appId, entry, versions),
     patchSlug: patchSlug(appId, entry, versions),
+    ...(entry.additional_patch_repos?.length ? { extraTags: additionalTags(entry, versions) } : {}),
   }));
 }
 
@@ -60,4 +75,4 @@ if (require.main === module) {
   console.log(JSON.stringify(buildMatrix(config, JSON.parse(process.env.REPO_VERSIONS || '{}'))));
 }
 
-module.exports = { patchTag, patchSlug, buildMatrix, supportedVersions, compareVersionsDesc };
+module.exports = { patchTag, patchSlug, patchSources, additionalTags, buildMatrix, supportedVersions, compareVersionsDesc };

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { gitlabProjectId, parsePatchSource } = require('./patch-source');
+const { codebergReleaseApi, gitlabProjectId, parsePatchSource } = require('./patch-source');
 
 const exec = promisify(execFile);
 const nestedCategory = /^(new features|features|bug fixes|fixes|improvements|updated app support|compatibility updates|breaking changes)$/i;
@@ -56,20 +56,24 @@ function appChanges(body, labels) {
 async function releaseBlock(repo, tag, labels, env) {
   const source = parsePatchSource(repo);
   const encoded = encodeURIComponent(tag);
-  const url = source.host === 'github' ? `https://github.com/${repo}/releases/tag/${encoded}`
-    : `https://gitlab.com/${source.projectPath}/-/releases/${encoded}`;
+  const url = source.host === 'gitlab' ? `https://gitlab.com/${source.projectPath}/-/releases/${encoded}`
+    : `https://${source.host === 'codeberg' ? 'codeberg.org' : 'github.com'}/${source.projectPath}/releases/tag/${encoded}`;
   const lines = [`**[${plainMarkdown(repo)} ${plainMarkdown(tag)}](${url})**`, ''];
   try {
     let body;
     if (source.host === 'github') {
-      ({ stdout: body } = await exec('gh', ['release', 'view', '--repo', repo, '--json', 'body', '--jq', '.body // ""', '--', tag],
+      ({ stdout: body } = await exec('gh', ['release', 'view', '--repo', source.projectPath, '--json', 'body', '--jq', '.body // ""', '--', tag],
         { timeout: 15000, maxBuffer: 512 * 1024 }));
-    } else {
+    } else if (source.host === 'gitlab') {
       const headers = env.GITLAB_TOKEN ? { 'PRIVATE-TOKEN': env.GITLAB_TOKEN } : {};
       const response = await fetch(`https://gitlab.com/api/v4/projects/${gitlabProjectId(source)}/releases/${encoded}`,
         { headers, signal: AbortSignal.timeout(15000), redirect: 'error' });
       if (!response.ok) throw new Error('No GitLab release');
       body = (await response.json()).description || '';
+    } else {
+      const response = await fetch(codebergReleaseApi(source, tag), { signal: AbortSignal.timeout(15000), redirect: 'error' });
+      if (!response.ok) throw new Error('No Codeberg release');
+      body = (await response.json()).body || '';
     }
     const changes = appChanges(body, labels);
     lines.push(...(changes.length ? changes : ['No app-specific entries found in the upstream notes.']));

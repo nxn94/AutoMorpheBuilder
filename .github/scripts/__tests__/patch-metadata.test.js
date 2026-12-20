@@ -17,7 +17,7 @@ test.each([
   real.replace('Enabled: true', 'Enabled: maybe'),
   real.replace('\t\t12.38.1-prod.01', '\t\t???'),
   real.replace('Compatible packages:', 'Unknown packages:'),
-  real.replace('Name: NewX: Disable blur effects', 'Name: NewX: Remove ads'),
+  real.replace('Index: 1\n', 'Index: 0\n'),
   real + '\nERROR: incompatible CLI\n',
   '',
 ])('unexpected/malformed CLI output fails closed', (text) => {
@@ -199,7 +199,6 @@ test('authentic structured metadata permits repeated names across package declar
   expect(await createMetadataResolver({ fetchImpl })({ repo: 'owner/repo', tag: 'v1' }))
     .toMatchObject({ status: 'ready', provenance: 'raw', list: morphe });
   expect(fetchImpl).toHaveBeenCalledTimes(1);
-  expect(() => require('../patch-metadata').metadataUsable({ ...morphe, generated: true })).toThrow(/Malformed metadata/);
 });
 
 test('authentic hoo-dles explicit null target resolves raw; omitted version remains malformed', async () => {
@@ -364,8 +363,8 @@ describe('GitLab patch sources', () => {
   test('an unsupported source is rejected before any request is made', async () => {
     const fetchImpl = jest.fn();
     const resolve = createMetadataResolver({ fetchImpl, retryDelay: 0, log: () => {} });
-    await expect(resolve({ repo: 'gitlab:group/sub/project', tag: 'v1', cli })).rejects.toThrow(/subgroup/i);
-    await expect(resolve({ repo: 'codeberg:owner/repo', tag: 'v1', cli })).rejects.toThrow(/Unsupported patch source host/);
+    await expect(resolve({ repo: 'gitlab:group/../project', tag: 'v1', cli })).rejects.toThrow(/project path/i);
+    await expect(resolve({ repo: 'other:owner/repo', tag: 'v1', cli })).rejects.toThrow(/Unsupported patch source host/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

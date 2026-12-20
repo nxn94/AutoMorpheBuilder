@@ -46,6 +46,14 @@
       "pin_patch_tag": "v1.18.3",
       "display_name": "NZB360"
     },
+    "org.mozilla.firefox": {
+      "name": "firefox",
+      "repo": "heval99/Heval-Morphe-Patches",
+      "branch": "main",
+      "apkmirror_path": "mozilla/firefox",
+      "display_name": "Firefox",
+      "additional_patch_repos": ["d0nj/morphe-patches"]
+    },
     "com.flightradar24free": {
       "name": "flightradar24",
       "repo": "rushiranpise/morphe-patches",

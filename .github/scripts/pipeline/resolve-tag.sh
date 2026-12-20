@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# resolve-tag.sh — resolve the latest release tag for a GitHub repo given a branch
+# resolve-tag.sh — resolve a patch release tag for the selected channel
 #
 # Usage:
 #   source .github/scripts/pipeline/resolve-tag.sh
@@ -12,9 +12,7 @@ resolve_release_tag() {
   local branch="$2"
   local stable_tag selected_tag
 
-  # Non-GitHub patch sources (e.g. "gitlab:owner/project") resolve through
-  # patch-source-runtime.js, which reads the forge's own registry and is unit
-  # tested without network. `gh` cannot address them at all.
+  # GitLab and Codeberg use their own APIs, not `gh`.
   if [ "$(node "$(dirname "${BASH_SOURCE[0]}")/../patch-source-runtime.js" host "$repo")" != "github" ]; then
     selected_tag="$(node "$(dirname "${BASH_SOURCE[0]}")/../patch-source-runtime.js" tag "$repo" "$branch" | tr -d '\r\n')" || {
       log_error "Could not resolve patches tag for ${repo} (branch=${branch})."

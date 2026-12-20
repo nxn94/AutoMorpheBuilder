@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { additionalTags } = require('./build-plan');
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -44,10 +45,12 @@ function pipelineDigest(root = path.resolve(__dirname, '../..')) {
   return hash.digest('hex');
 }
 
-function appFingerprint(config, patches, appId, cliVersion, pipeline) {
+function appFingerprint(config, patches, appId, cliVersion, pipeline, versions = {}) {
   const entry = config.patch_repos[appId];
   return fingerprint({ appId, app: entry, patches: patches[entry.repo]?.[appId] || {},
     architecture: config.preferred_arch || '', cli: config.cli, cliVersion, pipeline,
+    ...(entry.additional_patch_repos?.length ? { additionalSources: Object.fromEntries(Object.entries(additionalTags(entry, versions))
+      .map(([repo, tag]) => [repo, { tag: tag || '', patches: patches[repo]?.[appId] || {} }])) } : {}),
     ...(config.honor_patch_opt_ins === true ? { honorPatchOptIns: true } : {}) });
 }
 
@@ -61,8 +64,9 @@ if (require.main === module) {
   const config = JSON.parse(fs.readFileSync(process.env.CONFIG_FILE || 'config.json', 'utf8'));
   const patches = JSON.parse(fs.readFileSync(process.env.PATCHES_FILE || 'patches.json', 'utf8'));
   const pipeline = pipelineDigest();
+  const versions = JSON.parse(process.env.REPO_VERSIONS || '{}');
   console.log(JSON.stringify(Object.fromEntries(Object.keys(config.patch_repos).map((appId) =>
-    [config.patch_repos[appId].name, appFingerprint(config, patches, appId, process.env.CLI_VERSION || '', pipeline)]))));
+    [config.patch_repos[appId].name, appFingerprint(config, patches, appId, process.env.CLI_VERSION || '', pipeline, versions)]))));
 }
 
 module.exports = { fingerprint, appFingerprint, releaseIsCurrent, pipelineDigest };

@@ -77,6 +77,13 @@ fi
 
 PATCHES_FILE="${PATCHES_FILE:-./patches.json}"
 
+MULTI_SOURCE="$(app_config "$APP_ID" '(.additional_patch_repos // []) | length > 0')"
+if [ "$MULTI_SOURCE" = true ]; then
+  ARGS_FILE="$RUNNER_TEMP/morphe_${APP_NAME}_multi_args"
+  CLI_JAR="$JAR" node "$(dirname "$0")/../multi-source-patches.js" > "$ARGS_FILE"
+  mapfile -d '' -t PATCH_ARGS < "$ARGS_FILE"
+else
+
 if ! jq -e --arg repo "$PATCH_REPO" --arg pkg "$APP_ID" \
     'has($repo) and (.[$repo] | has($pkg))' "$PATCHES_FILE" >/dev/null 2>&1; then
   log_warn "No patches.json entry for ${PATCH_REPO}/${APP_ID}; applying all patches."
@@ -123,8 +130,12 @@ EXTRA_ARGS_FILE="$RUNNER_TEMP/morphe_${APP_NAME}_extra_args"
 bash "$(dirname "$0")/extra_patch_args.sh" > "$EXTRA_ARGS_FILE"
 mapfile -d '' -t EXTRA_ARGS < "$EXTRA_ARGS_FILE"
 PATCH_ARGS+=("${EXTRA_ARGS[@]}")
+fi
 
 # --- patch (unsigned) -----------------------------------------------------
+
+# GitLab credentials are needed to fetch bundles, not to execute their code.
+unset GITLAB_TOKEN
 
 MARKER="$RUNNER_TEMP/morphe_${APP_NAME}_start.marker"
 : > "$MARKER"

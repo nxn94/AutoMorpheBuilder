@@ -19,10 +19,11 @@ test('CI shares one validation job without checking out workflow_run head data',
   expect(setup.with.cache).toBe('npm');
 });
 
-test('metadata updates and release publishing share a non-cancelling write lock', () => {
+test('main metadata updates and release publishing share a non-cancelling write lock', () => {
   const update = workflow('update-patches.yml');
   const release = workflow('morphe-build.yml').jobs['create-release'];
-  expect(release.concurrency).toEqual(update.concurrency);
+  expect(release.concurrency).toEqual({ group: 'morphe-writes-to-main', 'cancel-in-progress': false });
+  expect(update.concurrency.group).toBe(`\${{ github.ref_name == 'main' && '${release.concurrency.group}' || format('morphe-patch-sync-{0}', github.ref) }}`);
   expect(update.concurrency['cancel-in-progress']).toBe(false);
   expect(update.permissions).toEqual({ contents: 'read' });
   expect(update.jobs['update-patches'].permissions).toEqual({ contents: 'write' });
@@ -53,4 +54,12 @@ test('a manual metadata refresh also regenerates Obtainium links', () => {
   const steps = workflow('update-patches.yml').jobs['update-patches'].steps;
   const refresh = steps.find(step => step.run === 'node scripts/generate-readme-tables.js');
   expect(refresh.if).toBeUndefined();
+});
+
+test('config pushes on dev and main refresh metadata even if only a branch changed', () => {
+  const update = workflow('update-patches.yml');
+  expect(update.on.push.branches).toEqual(expect.arrayContaining(['dev', 'main']));
+  expect(update.on.push.paths).toContain('config.json');
+  const sync = update.jobs['update-patches'].steps.find(step => step.run === 'bash scripts/sync-patches.sh');
+  expect(sync.if).toBeUndefined();
 });
