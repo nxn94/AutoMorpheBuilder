@@ -20,6 +20,8 @@ Forking for personal use is encouraged. To add or remove an app, edit `config.js
 
 **[Open AutoMorpheBuilder UI](https://nxn94.github.io/AutoMorpheBuilder-UI/)** to load, edit and validate `config.json` and `patches.json` in your browser. Download the edited files and commit them to your fork; the UI does not automatically save changes back to GitHub or run builds. Signing secrets belong in GitHub Actions, not in the UI or either JSON file. See [SETUP.md](SETUP.md) for the full setup.
 
+To use multiple patch repositories for one app, set [`additional_patch_repos`](docs/configuration.md#additional_patch_repos-optional). Each repo has its own patch toggles, and the builder picks the newest APK version supported by all enabled patches.
+
 > [!IMPORTANT]
 > **Legal and security notice.** This project downloads and modifies third-party Android applications using Google Play, APKMirror, APKPure and upstream patch repositories. You are responsible for ensuring that downloading, modifying and distributing the resulting APKs complies with each app's license, terms of service, and the laws of your jurisdiction. Builds fetch stock APKs from upstream sources and publish patched APKs as GitHub Release assets in the repository running the workflow. Forking and automated signing do not grant redistribution rights.
 >
@@ -54,7 +56,7 @@ The badges follow the repository named below. A new fork inherits these links un
 | Workflow | File | Trigger | Purpose |
 |----------|------|---------|---------|
 | **Build Morphe-patched apps** | `morphe-build.yml` | daily 05:15 UTC + manual | Resolves versions, skips complete matching releases, and builds, signs and publishes the rest. By default it keeps two releases per app. Manually select apps to rebuild them, or tick **force** to rebuild without checking existing releases. |
-| **Update patches.json from upstream repos** | `update-patches.yml` | manual + `config.json` changes on `main` | Refreshes the README table; syncs patch metadata on manual runs or when a push adds a missing patch source or moves an app to a different source. New patches default to `true`; existing toggles are preserved. |
+| **Update patches.json from upstream repos** | `update-patches.yml` | manual + `config.json` changes on `main` | Refreshes the README table; syncs patch metadata on manual runs or when a push adds a missing app/repo assignment or moves an app between sources. New patches follow upstream defaults; existing toggles are preserved. |
 | **CI** | `ci.yml` | PR + push to `main`/`dev` + successful metadata refresh on `main` | `npm ci` → `npm run check` (lint, tests, config, agent docs and README table) → ShellCheck + actionlint. |
 | **CodeQL** | `codeql.yml` | PRs targeting and pushes to `main`/`dev` + daily 06:00 UTC | Static security analysis (JavaScript/TypeScript + Actions). |
 
@@ -108,6 +110,7 @@ Split packages (XAPK/APKM/APKS) are detected by **content**, even when saved as 
 
 - **`Chosen APK has no classes.dex`** — split/config APK picked. The post-merge step re-validates `base.apk`'s versionName for XAPK/APKM/APKS bundles.
 - **`[pkg] could not determine version`** — `morphe-desktop list-versions` returned no matching version. Verify `patch_repos[*].repo` actually publishes a `.mpp` for your app.
+- **`No common compatible APK version`** — enabled patches across managed bundles disagree on the APK version. See [multi-repo troubleshooting](docs/troubleshooting.md#no-common-compatible-apk-version).
 - **`Wrong version of key store`** — wrong `KEYSTORE_PASSWORD`, or `KEY_PASSWORD` differs from keystore password.
 - **ARM64 requested but only armeabi-v7a libraries arrive** — the downloaded variant is incompatible. Keep ABI validation enabled; check the selected source/variant and use another valid provider or a known-good `pin_version`.
 - **Obtainium not finding updates** — verify the Release Tag Filter regex matches the `name` field in `config.json`.

@@ -105,7 +105,15 @@ The most common upstream-format change that triggers this: `patches-list.json` m
 2. Confirm the patch repo at `patch_repos[*].repo` actually publishes a `.mpp` artifact for your app.
 3. Confirm the package id in `config.json` exactly matches the `applicationId` listed on APKMirror (including any `.beta` / `.canary` suffix).
 
-The pre-download step also passes the per-app `.mpp` directly to `morphe-desktop list-versions` (no shared `patches.mpp` copy), so parallel apps cannot trample each other's read.
+The single-source pre-download fallback passes the per-app `.mpp` directly to `morphe-desktop list-versions` (no shared `patches.mpp` copy). Apps with additional patch repositories use the common version already verified by the compatibility probe.
+
+## `No common compatible APK version`
+
+For an app using [`additional_patch_repos`](configuration.md#additional_patch_repos-optional), the **Compat probe** checks enabled patches from every configured bundle. An empty intersection fails that app without trying the primary bundle on its own. Other compatible apps can still build.
+
+1. Check the repo and patch named in the error. Compare supported versions in the exact bundle releases from the workflow log. In `patches.json`, disable a conflicting patch **under its own repo and app** if you don't need it, or remove or replace that source in `config.json`.
+2. If the error says a repo has no patches for the app, confirm that release includes a patch for the exact Android package ID or a universal patch. If no patches are enabled, enable at least one.
+3. If all enabled patches are unrestricted, set an exact `pin_version`. A pin cannot override conflicting requirements or select an experimental-only version.
 
 ---
 

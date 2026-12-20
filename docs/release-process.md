@@ -23,8 +23,8 @@ See `docs/architecture.md` for the job graph and the signing model.
 Where:
 
 - `<name>` is the `config.json` `patch_repos[*].name` field — short identifier (`youtube`, `ytmusic`, `reddit`, `sofascore`, `twitch`, `nzb360`, `flightradar24`).
-- `<base-version>` is the resolved APK `versionName` from `morphe-desktop list-versions` (or `pin_version` when set).
-- `<patches-version>` is the latest release tag of the patch repo at `patch_repos[*].repo` (or `pin_patch_tag` when set).
+- `<base-version>` is the resolved APK `versionName`. With [`additional_patch_repos`](configuration.md#additional_patch_repos-optional), it must be supported by all enabled patches across the configured bundles, even when `pin_version` is set.
+- `<patches-version>` is the resolved tag of the **primary** patch repo at `patch_repos[*].repo` (or `pin_patch_tag` when set). Managed secondary tags are not appended to the release tag. They contribute to the build fingerprint and are listed in the patch changelog. A secondary tag change can rebuild and update the existing release if the APK version and primary tag are unchanged.
 
 Example: `youtube-v20.44.38-v1.24.0-dev.8`.
 
@@ -70,7 +70,7 @@ Override the count per workflow run by setting the `KEEP_COUNT` environment vari
 When `config.json` `patch_repos[*].pin_version` is set:
 
 - `prepare_target_version.sh` emits `pinned=<value>`, passed as `PINNED_VERSION` to version resolution.
-- The `Resolve supported version` step uses the pinned value instead of calling `morphe-desktop list-versions`.
+- The `Resolve supported version` step uses the pinned value instead of calling `morphe-desktop list-versions`. With generated metadata, the pin must satisfy enabled patches; with managed multi-source apps that check covers every configured bundle.
 - `update-download-urls.js` **skips** URL write-backs for that app (the cached URL would never be used — the pin short-circuits version resolution).
 - The release tag format is unchanged — `<name>-v<pinned-version>-<patches-version>`.
 
