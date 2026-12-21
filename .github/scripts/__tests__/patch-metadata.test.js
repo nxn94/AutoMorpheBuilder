@@ -225,6 +225,15 @@ describe('release asset routes', () => {
   });
   const calls = (fetchImpl, url) => fetchImpl.mock.calls.filter(([u]) => u === url);
 
+  test('fetches the validated canonical HTTPS URL for a release asset', async () => {
+    const fetchImpl = routed([404, null], [200, legacy], {
+      ...asset, browser_download_url: downloadUrl.replace('https://github.com', 'HTTPS://GITHUB.COM:443'),
+    });
+    const resolve = createMetadataResolver({ fetchImpl, retryDelay: 0, log: () => {} });
+    expect(await resolve(options)).toMatchObject({ list: legacy, status: 'ready' });
+    expect(calls(fetchImpl, downloadUrl)).toHaveLength(1);
+  });
+
   test('download URL outage does not matter when the API route answers', async () => {
     const fetchImpl = routed([200, legacy], [504, null]);
     const resolve = createMetadataResolver({ fetchImpl, retryDelay: 0, log: () => {} });
