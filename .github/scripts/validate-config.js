@@ -72,6 +72,7 @@ const KNOWN_APP_KEYS = new Set([
   'extra_patches',
   'additional_patch_repos',
   'patch_options',
+  'source_package',
 ]);
 
 const { parsePatchSource } = require('./patch-source');
@@ -274,6 +275,13 @@ function validateConfig(config) {
             `Did you mean one of: ${[...KNOWN_APP_KEYS].join(', ')}?`,
         });
       }
+    }
+
+    if ('source_package' in entry && (typeof entry.source_package !== 'string' || !PACKAGE_ID_RE.test(entry.source_package))) {
+      issues.push({ level: 'error', appId, message: 'source_package must be a valid original Android package ID.' });
+    }
+    if ('source_package' in entry && /-v[0-9]/.test(entry.name)) {
+      issues.push({ level: 'error', appId, message: 'name cannot contain -v followed by a digit (reserved for APK versions).' });
     }
 
     // name

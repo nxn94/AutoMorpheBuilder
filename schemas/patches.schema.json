@@ -9,7 +9,7 @@
     "description": "A patch repo, keyed by Android package id.",
     "propertyNames": {
       "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
-      "description": "Android package id (matches the keys under config.json patch_repos)."
+      "description": "Build key (matches the keys under config.json patch_repos, not source_package)."
     },
     "additionalProperties": {
       "type": "object",

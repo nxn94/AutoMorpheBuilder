@@ -87,7 +87,8 @@ async function buildChangelog(env = process.env) {
   const { APP_ID, PATCH_REPO, PATCH_TAG, CONFIG_FILE, EXTRA_PATCH_TAGS } = env;
   if (!APP_ID || !PATCH_REPO || !PATCH_TAG) throw new Error('Missing app, patch repo or patch tag');
   const config = JSON.parse(fs.readFileSync(CONFIG_FILE || 'config.json', 'utf8'));
-  const labels = appLabels(APP_ID, config.patch_repos[APP_ID]);
+  const entry = config.patch_repos[APP_ID];
+  const labels = appLabels(entry.source_package || APP_ID, entry);
   const extras = Object.entries(JSON.parse(EXTRA_PATCH_TAGS || '{}') || {}).filter(([repo]) => repo !== PATCH_REPO);
   const sources = [[PATCH_REPO, PATCH_TAG], ...extras];
   const blocks = await Promise.all(sources.map(([repo, tag]) => releaseBlock(repo, tag, labels, env)));

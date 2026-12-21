@@ -38,7 +38,7 @@
       "minProperties": 1,
       "propertyNames": {
         "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
-        "description": "Android package id, e.g. com.google.android.youtube."
+        "description": "Android package ID. With source_package, this key is the required output package ID."
       },
       "additionalProperties": { "$ref": "#/$defs/app" }
     },
@@ -81,6 +81,11 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "description": "Release-name slug. Lowercase letters/digits/hyphens; used directly in GitHub release tags."
+        },
+        "source_package": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
+          "description": "Original Android package ID to download and patch. The patched APK must install as the enclosing key."
         },
         "repo": {
           "$ref": "#/definitions/patchSource"

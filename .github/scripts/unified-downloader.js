@@ -97,7 +97,7 @@ const TIMEOUTS = {
  */
 function getApkmirrorPath(packageId) {
   const config = loadConfig();
-  return config.patch_repos?.[packageId]?.apkmirror_path || null;
+  return config.patch_repos?.[process.env.APK_BUILD_ID || packageId]?.apkmirror_path || null;
 }
 
 // buildReleasePageUrl, apkmirrorReleaseTailCandidates, and
@@ -1634,7 +1634,7 @@ async function download(packageId, version, outputDir, opts = {}) {
   // older Android is dropped here, minutes before the patcher would fail on it.
   let config = {};
   try { config = loadConfig() || {}; } catch { /* default */ }
-  const minSdk = opts.minSdk !== undefined ? opts.minSdk : minSdkLib.minSdkFromConfig(config, packageId);
+  const minSdk = opts.minSdk !== undefined ? opts.minSdk : minSdkLib.minSdkFromConfig(config, process.env.APK_BUILD_ID || packageId);
   const rejectedSdks = [];
   // URLs already turned away, so no later path downloads the same build again.
   const rejectedUrls = new Set();
@@ -1767,7 +1767,7 @@ async function download(packageId, version, outputDir, opts = {}) {
 
   // Step 2: Check patches.json for existing URL
   checkBudget();
-  const existingUrl = fresh ? null : loadExistingUrl(packageId, version);
+  const existingUrl = fresh ? null : loadExistingUrl(process.env.APK_BUILD_ID || packageId, version);
   if (existingUrl && !wasRejected(existingUrl)) {
     console.error(`[download] Trying patches.json URL for ${packageId} v${version}`);
     try {
@@ -1911,7 +1911,9 @@ async function main() {
     process.exit(2);
   }
 
-  const { packageId, version, outputDir } = args;
+  const { packageId: buildId, version, outputDir } = args;
+  const packageId = loadConfig().patch_repos?.[buildId]?.source_package || buildId;
+  if (packageId !== buildId) process.env.APK_BUILD_ID = buildId;
 
   console.error(`Starting unified download for ${packageId} v${version}`);
   console.error(`Output directory: ${outputDir}`);

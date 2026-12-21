@@ -19,7 +19,7 @@ function* assignments(config, versions) {
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
     const sources = { [entry.repo]: patchTag(appId, entry, versions), ...additionalTags(entry, versions) };
     for (const [repo, tag] of Object.entries(sources)) {
-      yield { appId, repo, tag, multi: Boolean(entry.additional_patch_repos?.length), key: `${repo}|${tag}` };
+      yield { appId, sourcePackage: entry.source_package || appId, repo, tag, multi: Boolean(entry.additional_patch_repos?.length), key: `${repo}|${tag}` };
     }
   }
 }
@@ -38,7 +38,7 @@ function orderSelections(config, selections) {
 
 function syncSelections(config, original, versions, lists) {
   const result = {};
-  for (const { appId, repo, multi, key } of assignments(config, versions)) {
+  for (const { appId, sourcePackage, repo, multi, key } of assignments(config, versions)) {
     const list = lists[key];
     // A multi-source app owns one independent set of toggles per repo.
     const previous = multi ? { [repo]: original[repo] } : original;
@@ -49,7 +49,7 @@ function syncSelections(config, original, versions, lists) {
       if (!selection && multi) continue; // Missing entry keeps the automatic retry gate open.
     } else {
       const defaults = Object.fromEntries((list.patches || list)
-        .filter((patch) => compatiblePackages(patch).some((name) => matchesPackage(name, appId)))
+        .filter((patch) => compatiblePackages(patch).some((name) => matchesPackage(name, sourcePackage)))
         .map((patch) => [patch.name, list.generated ? patch.use === true : patch.default ?? patch.use ?? true]));
       selection = mergeRepoEntries({
         defaultsForTargetRepo: { [appId]: defaults },

@@ -109,8 +109,9 @@ function setOutput(key, value) {
 
 function resolveApkVersion(appId, jarPath, mppPath, config, selections = readSelections()) {
   const pin = config.patch_repos?.[appId]?.pin_version;
+  const sourcePackage = config.patch_repos?.[appId]?.source_package || appId;
   const generated = readGenerated(path.dirname(mppPath), path.basename(mppPath, '.mpp'));
-  if (generated) return generatedVersions(generated, appId, selections[config.patch_repos[appId].repo]?.[appId] || {}, pin || '')[0] || '';
+  if (generated) return generatedVersions(generated, sourcePackage, selections[config.patch_repos[appId].repo]?.[appId] || {}, pin || '')[0] || '';
   if (pin) {
     console.log(`  [${appId}] using pinned version ${pin}`);
     return pin;
@@ -126,7 +127,7 @@ function resolveApkVersion(appId, jarPath, mppPath, config, selections = readSel
   try {
     const out = execFileSync(
       'java',
-      ['-jar', jarPath, 'list-versions', '-f', appId, `--patches=${mppPath}`],
+      ['-jar', jarPath, 'list-versions', '-f', sourcePackage, `--patches=${mppPath}`],
       { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] },
     );
     const m = supportedVersions(out);

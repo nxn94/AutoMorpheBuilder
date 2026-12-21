@@ -139,8 +139,9 @@ async function preflight({ config, repoVersions, fetchImpl = fetch, resolveMetad
         : new Set();
 
       for (const { appId, entry, tag: appTag } of group) {
+        const sourcePackage = entry.source_package || appId;
         const pkgListed = listResult.ok
-          ? (pkgIdsInList.has(appId) || pkgIdsInList.has('(universal)'))
+          ? (pkgIdsInList.has(sourcePackage) || pkgIdsInList.has('(universal)'))
           : null; // null = unknown (fetch failed)
 
         let error;
@@ -154,7 +155,7 @@ async function preflight({ config, repoVersions, fetchImpl = fetch, resolveMetad
           });
         } else if (!pkgListed) {
           const sample = [...pkgIdsInList].slice(0, 5).join(', ') || '(none)';
-          error = `package id "${appId}" not listed in ${repo}@${tag}'s patches-list.json ` +
+          error = `package id "${sourcePackage}" not listed in ${repo}@${tag}'s patches-list.json ` +
                   `(sample of what IS listed: ${sample}). ` +
                   `Did you typo the package id, or does the patch repo not yet ship patches for it?`;
           errors.push({ appId, message: error });

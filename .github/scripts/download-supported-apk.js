@@ -34,6 +34,7 @@ const { apkeditorMergeArgs } = require('../../src/download/merge-args');
 const minSdkLib = require('../../src/download/min-sdk');
 
 const APP_ID = process.env.APP_ID;
+const SOURCE_PACKAGE = require('../../src/download/config').loadConfig().patch_repos?.[APP_ID]?.source_package || APP_ID;
 const TARGET_VERSION = process.env.TARGET_VERSION || '';
 const APKS_DIR = process.env.APKS_DIR;
 const TOOLS_DIR = process.env.TOOLS_DIR;
@@ -497,12 +498,12 @@ if (
 //     file gets that second chance; a wrong signer always fails.
 try {
   try {
-    checkSigner(apkCandidate, APP_ID, { version: effectiveTargetVersion });
+    checkSigner(apkCandidate, SOURCE_PACKAGE, { version: effectiveTargetVersion });
   } catch (error) {
     const bundle = findBundleInDir(APKS_DIR);
     if (!(error instanceof UnsignedApkError) || path.basename(apkCandidate) !== `${APP_ID}.apk` || !bundle) throw error;
     console.log(`${path.basename(apkCandidate)} is an earlier merge (unsigned); checking the bundle and merging it again.`);
-    checkSigner(bundle, APP_ID, { version: effectiveTargetVersion });
+    checkSigner(bundle, SOURCE_PACKAGE, { version: effectiveTargetVersion });
     // Patch only what was checked: drop the cached merge and merge the bundle again below.
     fs.unlinkSync(apkCandidate);
     apkCandidate = bundle;
@@ -631,7 +632,7 @@ console.log(`Downloaded ${APP_ID} → ${finalApk}`);
 let identity;
 try {
   validateApkBoundary(finalApk);
-  identity = inspectIdentity(finalApk, APP_ID, effectiveTargetVersion);
+  identity = inspectIdentity(finalApk, SOURCE_PACKAGE, effectiveTargetVersion);
 } catch (error) {
   console.error(`::error::Final APK validation failed: ${error.message}`);
   process.exit(1);

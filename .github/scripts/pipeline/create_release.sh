@@ -87,7 +87,7 @@ for app_name in "${APPS[@]}"; do
     "## Obtainium Setup" \
     "Add source: GitHub" \
     "" \
-    "- **Release tag filter:** \`^${app_name}\`" \
+    "- **Release title filter:** \`^${app_name}[ -]v[0-9]\`" \
   )"
 
   digest="$(jq -r --arg name "$app_name" '.[$name] // empty' <<<"$FINGERPRINTS")"
