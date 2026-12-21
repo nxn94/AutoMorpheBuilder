@@ -4,7 +4,7 @@ const { buildMatrix } = require('../build-plan');
 const { syncSelections } = require('../sync-patch-selections');
 const { multiSourcePlan } = require('../multi-source-patches');
 const { validateConfig } = require('../validate-config');
-const { buildObtainiumTable } = require('../generate-readme-tables');
+const { buildAdditionalSettings, buildObtainiumTable } = require('../generate-readme-tables');
 
 const source = 'org.example.app';
 const stable = 'org.example.app.stable';
@@ -42,13 +42,14 @@ test.each([[stable, '1.0'], [dev, '2.0']])('the patch planner uses the original 
 });
 
 test('Obtainium keeps distinct package IDs and matches exact release slug boundaries', () => {
-  const records = [...buildObtainiumTable(config).matchAll(/obtainium:\/\/app\/([^"]+)/g)]
+  const table = buildObtainiumTable(config);
+  const records = [...table.matchAll(/obtainium:\/\/app\/([^"]+)/g)]
     .map(([, encoded]) => JSON.parse(decodeURIComponent(encoded)));
   expect(records.map(({ id }) => id)).toEqual([stable, dev]);
-  const record = records[1];
-  expect(record.id).toBe(dev);
-  const filter = new RegExp(JSON.parse(record.additionalSettings).filterReleaseTitlesByRegEx);
-  expect(buildObtainiumTable(config)).toContain(`\`${filter.source}\``);
+  const pattern = buildAdditionalSettings(config.patch_repos[dev].name, true).filterReleaseTitlesByRegEx;
+  expect(JSON.parse(records[1].additionalSettings).filterReleaseTitlesByRegEx).toBe(pattern);
+  expect(table).toContain(`\`${pattern}\``);
+  const filter = new RegExp(pattern);
   expect(filter.test('app-dev v1.2.3-v3.0')).toBe(true);
   expect(filter.test('app-dev-v1.2.3-v3.0')).toBe(true);
   expect(filter.test('app-dev-other v1.2.3-v3.0')).toBe(false);
