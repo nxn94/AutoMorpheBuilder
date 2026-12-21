@@ -127,6 +127,7 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
   }
 
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
+    const sourcePackage = entry.source_package || appId;
     const repo = entry.repo;
     const tag = patchTag(appId, entry, repoVersions);
     const mppPath = path.join(toolsDir, `${patchSlug(appId, entry, repoVersions)}.mpp`);
@@ -147,7 +148,7 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
     const args = [
       '-jar', jarPath,
       'list-versions',
-      '-f', appId,
+      '-f', sourcePackage,
       `--patches=${mppPath}`,
     ];
 
@@ -169,7 +170,7 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
       // stderr.
       const stderr = (out && out.stderr) || '';
       const generated = readGenerated(toolsDir, patchSlug(appId, entry, repoVersions));
-      const versions = generated ? generatedVersions(generated, appId, selections[repo]?.[appId] || {}, entry.pin_version || '') : supportedVersions(out?.stdout || '');
+      const versions = generated ? generatedVersions(generated, sourcePackage, selections[repo]?.[appId] || {}, entry.pin_version || '') : supportedVersions(out?.stdout || '');
       if (generated && !versions.length) throw new Error(`No compatible version for enabled patches of ${appId}; unrestricted patches require pin_version`);
       rows.push({
         appId,

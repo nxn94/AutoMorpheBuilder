@@ -53,8 +53,8 @@ elif [ -n "${RESOLVED_VERSION:-}" ]; then
 else
   # The CLI does not guarantee latest-first ordering. Sort versions
   # descending so Twitch's 16.9.1 does not beat a later 25.3.0.
-  # The numeric matcher accepts two-, three-, and four-segment versions.
-  version="$(java -jar "$jar" list-versions -f "$APP_ID" --patches="$mpp" \
+  source_package="$(jq -r --arg app "$APP_ID" '.patch_repos[$app].source_package // $app' "${CONFIG_FILE:-config.json}")"
+  version="$(java -jar "$jar" list-versions -f "$source_package" --patches="$mpp" \
     | node .github/scripts/patch-metadata-runtime.js tokens | head -n1 || true)"
 fi
 

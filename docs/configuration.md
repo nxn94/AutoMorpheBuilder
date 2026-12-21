@@ -70,7 +70,7 @@ This setting only changes notification format. Both modes require the two [Teleg
 | Required | yes |
 | Min entries | 1 (the build hard-fails on empty) |
 
-The dynamic build matrix. Each key is an Android package id (`applicationId`), each value is an `AppConfig` (below). The order is preserved in the matrix for stable log output.
+The dynamic build matrix. Each key is an Android package ID and identifies one build. Normally the key is the original package ID. With [`source_package`](#source_package-optional), the key is the required package ID of the patched APK. Each value is an `AppConfig` (below). The order is preserved in the matrix for stable log output.
 
 **Validation:** the `check-versions` job fails immediately if `patch_repos` is empty, and emits a per-app table of failures if a key is malformed (missing `name` / `repo` / `branch`, or an empty `apkmirror_path`).
 
@@ -266,6 +266,77 @@ Sets values for patches that take settings, for patches in the app's own `repo`.
 - **Same-named patches:** morphe-desktop's `-e` acts on every patch of that name, ignoring case. If passing `-e` for a patch's settings would also switch on a same-named patch that is off by default (for example a universal one), the app's build fails instead.
 - **Rebuilds:** changing `patch_options` rebuilds that app only (it is part of the app entry).
 - Apps without the field behave exactly as before.
+
+##### Example: clone YouTube with a custom package name
+
+In `patches.json`, set `Clone app` to `true` under `MorpheApp/morphe-patches` → `com.google.android.youtube`. Leave the other toggles in place.
+
+In `config.json`, add this field inside the existing `patch_repos` → `com.google.android.youtube` entry:
+
+```json
+{
+  "patch_options": {
+    "Clone app": {
+      "packageName": "com.example.youtubeclone"
+    }
+  }
+}
+```
+
+Use a package name unique to this clone. Keep the original app ID (`com.google.android.youtube`) as the key in both files: the builder uses it to find the original APK. If your source uses structured metadata and the patch is off by default, also set [`"honor_patch_opt_ins": true`](#honor_patch_opt_ins) at the top level of `config.json`. Review your other `true` selections first, because this setting applies to all apps. `patch_options` sets the value; it does not enable the patch.
+
+For other patches or versions, check the exact patch name and option **key**, not the displayed option title:
+
+```bash
+java -jar morphe-desktop.jar list-patches --patches=patches.mpp \
+  --filter-package-name=com.google.android.youtube --with-options
+```
+
+Use the `.mpp` for the release your build uses. A clone is a separate Android app; install it alongside the original, not as an update to it.
+
+#### `source_package` (optional)
+
+Build the same original APK as multiple independent apps in one fork. Set `source_package` to the original Android package ID and use the desired **installed package ID** as the key in `patch_repos`. It is also the key for that build in `patches.json` and `download_urls`. The builder resolves compatible patches and downloads against `source_package`, then checks the patched APK before publishing it. Setting `source_package` does not rename the APK by itself.
+
+##### Example: stable and dev YouTube side by side
+
+Merge these entries into the existing `config.json`. Each entry has a separate release slug, patch channel, package ID and launcher name. Change the example IDs to IDs you intend to keep; changing one later creates a different installed app.
+
+```json
+{
+  "honor_patch_opt_ins": true,
+  "patch_repos": {
+    "com.example.youtube.stable": {
+      "source_package": "com.google.android.youtube",
+      "name": "youtube-stable",
+      "display_name": "YouTube Stable",
+      "repo": "MorpheApp/morphe-patches",
+      "branch": "main",
+      "apkmirror_path": "google-inc/youtube",
+      "patch_options": {
+        "Clone app": { "packageName": "com.example.youtube.stable" },
+        "Custom branding": { "customName": "YouTube Stable" }
+      }
+    },
+    "com.example.youtube.dev": {
+      "source_package": "com.google.android.youtube",
+      "name": "youtube-dev",
+      "display_name": "YouTube Dev",
+      "repo": "MorpheApp/morphe-patches",
+      "branch": "dev",
+      "apkmirror_path": "google-inc/youtube",
+      "patch_options": {
+        "Clone app": { "packageName": "com.example.youtube.dev" },
+        "Custom branding": { "customName": "YouTube Dev" }
+      }
+    }
+  }
+}
+```
+
+After **Update patches.json from upstream repos** runs, set `Clone app` and `Custom branding` to `true` under both new keys in `patches.json` → `MorpheApp/morphe-patches`. Keep the generated toggles and change the rest independently. Review existing `true` toggles before setting `honor_patch_opt_ins`, which applies to all apps. `display_name` affects README and Obtainium labels; `Custom branding` changes the APK's launcher name. Keep the two Obtainium entries separate so each follows its own release stream. If you already imported an app with a broad filter such as `^youtube`, update it to the filter shown in the generated README (for example, `^youtube[ -]v[0-9]`), so it won't pick up the new variants.
+
+If you already have a clone installed, use its existing installed package ID as the variant key, keep its release slug and signing key, and copy any choices you want to keep into the new `patches.json` entry. Remove the old build entry if the variant replaces it. Existing entries that omit `source_package` don't need to migrate.
 
 #### `min_sdk` (optional)
 

@@ -186,12 +186,20 @@ if [ ! -s "$OUT_APK" ]; then
 fi
 
 OUTPUT_NAME="${APP_NAME}-v${APK_VERSION}-${PATCH_TAG}.apk"
+SOURCE_PACKAGE="$(app_config "$APP_ID" '.source_package // empty')"
+if [ -n "$SOURCE_PACKAGE" ]; then
+  # Never publish a variant to an update stream for a different package.
+  node -e 'try { require(process.argv[1]).inspectIdentity(...process.argv.slice(2)); } catch (error) { console.error(error.message); process.exitCode = 1; }' \
+    "$(dirname "$(realpath "$0")")/../apk-identity.js" "$OUT_APK" "$APP_ID" "$APK_VERSION"
+fi
 mv "$OUT_APK" "$OUT_DIR/$OUTPUT_NAME"
 json_set_output output "$OUTPUT_NAME"
 # Patches can rename the package: record what the APK installs as for the
 # release notes.
 PKG_FILE="$OUT_DIR/${OUTPUT_NAME%.apk}.package"
-if command -v aapt >/dev/null 2>&1; then
+if [ -n "$SOURCE_PACKAGE" ]; then
+  printf '%s\n' "$APP_ID" > "$PKG_FILE"
+elif command -v aapt >/dev/null 2>&1; then
   aapt dump badging "$OUT_DIR/$OUTPUT_NAME" 2>/dev/null \
     | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1 > "$PKG_FILE" || true
   if [ -s "$PKG_FILE" ]; then log "Patched APK installs as $(cat "$PKG_FILE")"; else rm -f "$PKG_FILE"; fi

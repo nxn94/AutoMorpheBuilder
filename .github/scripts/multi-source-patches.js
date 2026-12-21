@@ -21,11 +21,12 @@ async function multiSourcePlan({ appId, entry, repoVersions, cli, toolsDir, sele
     if (status !== 'ready') throw new Error(`Could not load bundle metadata for ${repo}@${tag}`);
     sources.push({ repo, list, choices: selections[repo]?.[appId] || {}, extraMpp });
   }
-  const versions = commonVersions(sources, appId, entry.pin_version);
+  const sourcePackage = entry.source_package || appId;
+  const versions = commonVersions(sources, sourcePackage, entry.pin_version);
   const args = sources.flatMap(({ extraMpp, list, choices }) => [
     ...(extraMpp ? [`--patches=${extraMpp}`] : []),
     ...Object.keys(choices).filter((name) => choices[name] === false).flatMap((name) => ['-d', name]),
-    ...enableArgs(list, appId, choices, { options: extraMpp ? {} : entry.patch_options || {}, warn }),
+    ...enableArgs(list, sourcePackage, choices, { options: extraMpp ? {} : entry.patch_options || {}, warn }),
   ]);
   if (args.some((arg) => arg.includes('\0'))) throw new Error('Patch argument contains NUL');
   return { versions, args };

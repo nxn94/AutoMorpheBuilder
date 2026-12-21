@@ -39,6 +39,16 @@ describe('patch_options flags', () => {
     expect(args).toEqual(['-e', 'Opt-in', '-Ok="v"']);
   });
 
+  test('the documented Morphe Clone app opt-in passes the custom package name', () => {
+    const list = { patches: [{ name: 'Clone app', default: false, compatiblePackages: null }] };
+    const options = { 'Clone app': { packageName: 'com.example.youtubeclone' } };
+    const args = (enabled, honorOptIns) => enableArgs(list, 'com.google.android.youtube',
+      { 'Clone app': enabled }, { honorOptIns, options });
+    expect(args(true, true)).toEqual(['-e', 'Clone app', '-OpackageName="com.example.youtubeclone"']);
+    expect(args(false, true)).toEqual([]);
+    expect(args(true, false)).toEqual([]);
+  });
+
   test('settings never switch a patch on', () => {
     const { args, warnings } = run({ 'Opt-in': { k: 'v' } });
     expect(args).toEqual([]);

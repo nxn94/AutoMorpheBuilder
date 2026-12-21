@@ -81,7 +81,7 @@ function selectTagsToDelete(releases, appName, keepCount) {
   // Escape regex metacharacters so a future app name containing `.`,
   // `+`, etc. is matched literally and doesn't widen the prefix.
   const escaped = String(appName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const prefix = new RegExp(`^${escaped}-v`);
+  const prefix = new RegExp(`^${escaped}-v[0-9]`);
   const matches = releases
     .filter((r) => typeof r.tagName === 'string' && prefix.test(r.tagName))
     // RFC3339 lexicographic sort = chronological sort. Falls back to

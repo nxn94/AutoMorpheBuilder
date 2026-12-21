@@ -52,10 +52,11 @@ async function main() {
     || (fs.existsSync(path.join(toolsDir, 'patches-list.json'))
       ? JSON.parse(fs.readFileSync(path.join(toolsDir, 'patches-list.json'), 'utf8')) : null);
   const choices = readSelections()[repo]?.[appId] || {};
+  const configFile = process.env.CONFIG_FILE || 'config.json';
+  const config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
+  const sourcePackage = config.patch_repos?.[appId]?.source_package || appId;
   if (mode === 'enables') {
-    const configFile = process.env.CONFIG_FILE || 'config.json';
-    const config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
-    console.log(JSON.stringify(enableArgs(list || {}, appId, choices, {
+    console.log(JSON.stringify(enableArgs(list || {}, sourcePackage, choices, {
       honorOptIns: config.honor_patch_opt_ins === true,
       options: config.patch_repos?.[appId]?.patch_options || {},
       warn: (message) => console.error(`::warning::${message}`),
@@ -66,9 +67,9 @@ async function main() {
   let versions;
   if (list?.generated) {
     const pin = process.env.PINNED_VERSION;
-    versions = generatedVersions(list, appId, choices, pin && pin !== 'null' ? pin : '');
+    versions = generatedVersions(list, sourcePackage, choices, pin && pin !== 'null' ? pin : '');
   } else {
-    const out = execFileSync('java', ['-jar', path.join(toolsDir, 'morphe-desktop.jar'), 'list-versions', '-f', appId,
+    const out = execFileSync('java', ['-jar', path.join(toolsDir, 'morphe-desktop.jar'), 'list-versions', '-f', sourcePackage,
       `--patches=${path.join(toolsDir, `${slug}.mpp`)}`], { encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
     versions = supportedVersions(out);
   }

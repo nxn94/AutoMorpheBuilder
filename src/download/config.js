@@ -29,7 +29,7 @@ const fs = require('node:fs');
  */
 function loadConfig(configPath) {
   const path = configPath === undefined
-    ? `${process.cwd()}/config.json`
+    ? (process.env.CONFIG_FILE || `${process.cwd()}/config.json`)
     : configPath;
   if (!fs.existsSync(path)) return {};
   try {

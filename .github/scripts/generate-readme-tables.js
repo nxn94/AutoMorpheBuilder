@@ -64,11 +64,15 @@ function displayNameFor(entry) {
  * the same constant block (matches the historical hardcoded links
  * byte-for-byte — verified by the golden-fixture test).
  */
-function buildAdditionalSettings(name) {
+function releaseFilter(name, exact) {
+  return `^${name}${exact ? '[ -]v[0-9]' : ''}`;
+}
+
+function buildAdditionalSettings(name, exact = false) {
   return {
     includePrereleases: false,
     fallbackToOlderReleases: true,
-    filterReleaseTitlesByRegEx: `^${name}`,
+    filterReleaseTitlesByRegEx: releaseFilter(name, exact),
     filterReleaseNotesByRegEx: '',
     verifyLatestTag: false,
     sortMethodChoice: 'date',
@@ -100,8 +104,8 @@ function buildAdditionalSettings(name) {
  * Build the Obtainium deep-link for one app.
  * Returns the FULL URL ready to drop into an `<a href="...">`.
  */
-function obtainiumUrlFor(packageId, name, displayName, repository = REPO) {
-  const settings = buildAdditionalSettings(name);
+function obtainiumUrlFor(packageId, name, displayName, repository = REPO, exact = false) {
+  const settings = buildAdditionalSettings(name, exact);
   const settingsStr = JSON.stringify(settings);
   const outer = {
     id: packageId,
@@ -118,11 +122,11 @@ function obtainiumUrlFor(packageId, name, displayName, repository = REPO) {
 
 
 /** Format one row of the Obtainium table. */
-function obtainiumRow(packageId, entry, repository) {
+function obtainiumRow(packageId, entry, repository, exact) {
   const displayName = displayNameFor(entry);
-  const url = obtainiumUrlFor(packageId, entry.name, displayName, repository);
+  const url = obtainiumUrlFor(packageId, entry.name, displayName, repository, exact);
   const linkHtml = `<a href="${url}"><img src="${OBTAINIUM_BADGE_IMG}" alt="Add to Obtainium" height="50"></a>`;
-  return `| ${displayName} | \`^${entry.name}\` | ${linkHtml} |`;
+  return `| ${displayName} | \`${releaseFilter(entry.name, exact)}\` | ${linkHtml} |`;
 }
 
 
@@ -133,7 +137,8 @@ function buildObtainiumTable(config, repository) {
   const appIds = Object.keys(config.patch_repos || {});
   const header = '| App | Release Tag Filter | Add to Obtainium |';
   const separator = '|-----|--------------------|------------------|';
-  const body = appIds.map((id) => obtainiumRow(id, config.patch_repos[id], repository));
+  const exact = appIds.some((id) => config.patch_repos[id].source_package);
+  const body = appIds.map((id) => obtainiumRow(id, config.patch_repos[id], repository, exact));
   return [header, separator, ...body].join('\n');
 }
 
