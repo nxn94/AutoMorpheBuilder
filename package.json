@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "jest --forceExit --coverage",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --forceExit --coverage",
     "lint": "eslint .github/scripts src scripts",
     "validate:config": "node scripts/validate-config.js",
     "validate:agent-docs": "node scripts/check-agents-doc.js",
@@ -55,6 +55,7 @@
   },
   "overrides": {
     "brace-expansion": "^5.0.12",
+    "css-what": "^8.1.0",
     "minimatch": "^11.0.8",
     "glob": "^14.0.6",
     "js-yaml": "^5.2.3",

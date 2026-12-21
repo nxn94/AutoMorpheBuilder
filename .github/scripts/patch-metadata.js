@@ -146,7 +146,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
             : !binary && parsed.hostname === 'gitlab.com' && process.env.GITLAB_TOKEN
               ? { 'PRIVATE-TOKEN': process.env.GITLAB_TOKEN } : {};
           if (accept) headers.Accept = accept;
-          const response = await fetchImpl(url, { signal: AbortSignal.timeout(120000), headers,
+          const response = await fetchImpl(parsed.href, { signal: AbortSignal.timeout(120000), headers,
             ...(headers['PRIVATE-TOKEN'] ? { redirect: 'error' } : {}) });
           if (optional && response.status === 404) return absent;
           if (!response.ok) {
