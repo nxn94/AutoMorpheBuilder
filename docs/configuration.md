@@ -267,6 +267,33 @@ Sets values for patches that take settings, for patches in the app's own `repo`.
 - **Rebuilds:** changing `patch_options` rebuilds that app only (it is part of the app entry).
 - Apps without the field behave exactly as before.
 
+##### Example: clone YouTube with a custom package name
+
+In `patches.json`, set `Clone app` to `true` under `MorpheApp/morphe-patches` → `com.google.android.youtube`. Leave the other toggles in place.
+
+In `config.json`, add this field inside the existing `patch_repos` → `com.google.android.youtube` entry:
+
+```json
+{
+  "patch_options": {
+    "Clone app": {
+      "packageName": "com.example.youtubeclone"
+    }
+  }
+}
+```
+
+Use a package name unique to this clone. Keep the original app ID (`com.google.android.youtube`) as the key in both files: the builder uses it to find the original APK. If your source uses structured metadata and the patch is off by default, also set [`"honor_patch_opt_ins": true`](#honor_patch_opt_ins) at the top level of `config.json`. Review your other `true` selections first, because this setting applies to all apps. `patch_options` sets the value; it does not enable the patch.
+
+For other patches or versions, check the exact patch name and option **key**, not the displayed option title:
+
+```bash
+java -jar morphe-desktop.jar list-patches --patches=patches.mpp \
+  --filter-package-name=com.google.android.youtube --with-options
+```
+
+Use the `.mpp` for the release your build uses. A clone is a separate Android app; install it alongside the original, not as an update to it.
+
 #### `min_sdk` (optional)
 
 | | |
