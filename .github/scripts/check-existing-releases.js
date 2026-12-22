@@ -53,7 +53,7 @@
 const { appFingerprint, pipelineDigest, releaseIsCurrent } = require('./build-fingerprint');
 const { generatedVersions } = require('./patch-metadata');
 const { readGenerated, readSelections } = require('./patch-metadata-runtime');
-const { buildMatrix, supportedVersions } = require('./build-plan');
+const { buildMatrix, supportedVersions, usesVerifiedTargets } = require('./build-plan');
 const { resolveExtraTags } = require('./extra-patches');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -179,7 +179,7 @@ function main() {
     return { ...entry,
       extraTags: { ...extraTags[entry.appId], ...entry.extraTags },
       buildFingerprint: appFingerprint(config, patches, entry.appId, process.env.CLI_VERSION || '', pipeline, repoVersions),
-      targetVersion: (entry.extraTags ? '' : app.pin_version) || resolvedVersions[entry.appId]?.[0] || '',
+      targetVersion: (usesVerifiedTargets(app) ? '' : app.pin_version) || resolvedVersions[entry.appId]?.[0] || '',
     };
   });
 
@@ -189,8 +189,8 @@ function main() {
   const compatFailed = fs.existsSync(compatFailedPath) ? JSON.parse(fs.readFileSync(compatFailedPath, 'utf8')) : [];
   matrix = withoutCompatFailures(matrix, compatFailed);
   for (const entry of matrix) {
-    if (config.patch_repos[entry.appId].additional_patch_repos?.length && !entry.targetVersion) {
-      throw new Error(`Missing verified multi-source target for ${entry.appId}`);
+    if (usesVerifiedTargets(config.patch_repos[entry.appId]) && !entry.targetVersion) {
+      throw new Error(`Missing verified APK target for ${entry.appId}`);
     }
   }
   setOutput('compat-failed', JSON.stringify(compatFailed));

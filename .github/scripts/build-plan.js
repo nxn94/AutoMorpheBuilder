@@ -9,6 +9,10 @@ function patchSources(entry) {
   return [entry.repo, ...additionalSources(entry).map(({ repo }) => repo)];
 }
 
+function usesVerifiedTargets(entry) {
+  return entry.apk_version_mode === 'experimental' || Boolean(entry.additional_patch_repos?.length);
+}
+
 function additionalTags(entry, versions) {
   return Object.fromEntries(additionalSources(entry).map(({ repo, branch }) => [repo,
     versions[`${repo}|${branch}|`] ?? (branch === 'main' ? versions[repo] : undefined)]));
@@ -75,4 +79,4 @@ if (require.main === module) {
   console.log(JSON.stringify(buildMatrix(config, JSON.parse(process.env.REPO_VERSIONS || '{}'))));
 }
 
-module.exports = { patchTag, patchSlug, patchSources, additionalTags, buildMatrix, supportedVersions, compareVersionsDesc };
+module.exports = { patchTag, patchSlug, patchSources, additionalTags, buildMatrix, supportedVersions, compareVersionsDesc, usesVerifiedTargets };

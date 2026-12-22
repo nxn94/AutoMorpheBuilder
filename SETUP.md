@@ -139,6 +139,7 @@ When a change to `config.json` lands on your fork's `main` or `dev` branch, GitH
 
 1. In your fork's **Code** tab, open `config.json` or `patches.json` and download the raw file.
 2. Load it in the [AutoMorpheBuilder Web UI](https://nxn94.github.io/AutoMorpheBuilder-UI/), make your changes, and download the edited file.
+   To opt an app into experimental APK versions, set its **Target APK version** to **Experimental**. This does not change its patch-release channel.
 3. Back on GitHub, open the same file and click the pencil (**Edit this file**). Replace its contents with the text from the edited file, then click **Commit changes** to save it on `main`. The Web UI itself only downloads files; it doesn't save to GitHub.
 
 ### 8b. Edit the JSON files directly

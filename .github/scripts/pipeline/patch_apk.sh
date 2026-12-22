@@ -77,8 +77,7 @@ fi
 
 PATCHES_FILE="${PATCHES_FILE:-./patches.json}"
 
-MULTI_SOURCE="$(app_config "$APP_ID" '(.additional_patch_repos // []) | length > 0')"
-if [ "$MULTI_SOURCE" = true ]; then
+if uses_verified_targets "$APP_ID"; then
   ARGS_FILE="$RUNNER_TEMP/morphe_${APP_NAME}_multi_args"
   CLI_JAR="$JAR" node "$(dirname "$0")/../multi-source-patches.js" > "$ARGS_FILE"
   mapfile -d '' -t PATCH_ARGS < "$ARGS_FILE"

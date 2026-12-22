@@ -33,6 +33,16 @@ const validConfig = (appOverrides = {}) => ({
 });
 
 describe('validateConfig — happy path', () => {
+  test('APK target mode is optional, independent of channel, and rejects legacy named extras in experimental mode', () => {
+    for (const apk_version_mode of ['recommended', 'experimental']) {
+      expect(hasError(validateConfig(validConfig({ apk_version_mode })), 'apk_version_mode')).toBe(false);
+    }
+    for (const overrides of [{ apk_version_mode: 'beta' }, { apk_version_mode: null },
+      { apk_version_mode: 'experimental', extra_patches: { 'owner/repo': ['A'] } }]) {
+      expect(hasError(validateConfig(validConfig(overrides)), 'apk_version_mode')).toBe(true);
+    }
+  });
+
   test('the existing config.json shape passes', () => {
     // Roughly mirrors the real config.json: 7 apps with mixed optional
     // fields. We only assert zero errors; warnings may be present.

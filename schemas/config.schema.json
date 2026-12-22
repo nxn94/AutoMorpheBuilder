@@ -95,6 +95,11 @@
           "pattern": "^[A-Za-z0-9._/-]+$",
           "description": "Release channel: main prefers stable, dev prefers prereleases. This does not check out a Git branch."
         },
+        "apk_version_mode": {
+          "type": "string",
+          "enum": ["recommended", "experimental"],
+          "description": "Original APK target mode. Omit for recommended. Experimental requires a shared upstream-marked target."
+        },
         "apkmirror_path": {
           "type": "string",
           "pattern": "^[^/\\s]+/[^/\\s]+$",

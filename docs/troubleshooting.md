@@ -113,7 +113,7 @@ For an app using [`additional_patch_repos`](configuration.md#additional_patch_re
 
 1. Check the repo and patch named in the error. Compare supported versions in the exact bundle releases from the workflow log. In `patches.json`, disable a conflicting patch **under its own repo and app** if you don't need it, or remove or replace that source in `config.json`.
 2. If the error says a repo has no patches for the app, confirm that release includes a patch for the exact Android package ID or a universal patch. If no patches are enabled, enable at least one.
-3. If all enabled patches are unrestricted, set an exact `pin_version`. A pin cannot override conflicting requirements or select an experimental-only version.
+3. If all enabled patches are unrestricted, use Recommended with an exact `pin_version`. A pin cannot override conflicting compatibility requirements. In Experimental mode, it must be a shared experimental target. If none exists, review the enabled patches and bundles or explicitly choose Recommended.
 
 ---
 

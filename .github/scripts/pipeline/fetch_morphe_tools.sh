@@ -360,6 +360,6 @@ fi
 json_set_output apkeditor_jar "$APKEDITOR_JAR_PATH"
 log "Downloaded APKEditor ${APKEDITOR_TAG}: ${APKEDITOR_ASSET}"
 # Resolve only after exact tool downloads and integrity checks succeed.
-if [ -z "${APP_ID:-}" ] || [ "$(app_config "$APP_ID" '(.additional_patch_repos // []) | length > 0')" != true ]; then
+if [ -z "${APP_ID:-}" ] || ! uses_verified_targets "$APP_ID"; then
   node "$(dirname "$0")/../patch-metadata-runtime.js" resolve
 fi

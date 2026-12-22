@@ -76,6 +76,10 @@ pinned_version() {
   app_config "$app_id" '.pin_version // empty' "$CONFIG_FILE"
 }
 
+uses_verified_targets() {
+  [ "$(app_config "$1" '.apk_version_mode == "experimental" or ((.additional_patch_repos // []) | length > 0)')" = true ]
+}
+
 # app_patches <appId>
 #   Returns the patches.json entry for the given app under repo key.
 app_patches() {
