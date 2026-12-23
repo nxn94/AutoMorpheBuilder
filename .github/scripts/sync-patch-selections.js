@@ -19,7 +19,9 @@ function* assignments(config, versions) {
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
     const sources = { [entry.repo]: patchTag(appId, entry, versions), ...additionalTags(entry, versions) };
     for (const [repo, tag] of Object.entries(sources)) {
-      yield { appId, sourcePackage: entry.source_package || appId, repo, tag, multi: Boolean(entry.additional_patch_repos?.length), key: `${repo}|${tag}` };
+      const experimental = entry.apk_version_mode === 'experimental';
+      yield { appId, sourcePackage: entry.source_package || appId, repo, tag, experimental,
+        multi: Boolean(entry.additional_patch_repos?.length), key: `${repo}|${tag}${experimental ? '|experimental' : ''}` };
     }
   }
 }
@@ -75,10 +77,10 @@ async function main() {
   for (const source of assignments(config, versions)) {
     if (source.multi || !grouped.has(source.key)) grouped.set(source.key, source);
   }
-  for (const { repo, tag, key, multi } of grouped.values()) {
+  for (const { repo, tag, key, multi, experimental } of grouped.values()) {
     if (Object.hasOwn(lists, key)) continue;
     try {
-      const { list, status } = await resolveMetadata({ repo, tag, bundleOnly: multi,
+      const { list, status } = await resolveMetadata({ repo, tag, bundleOnly: multi || experimental,
         cli: { repo: config.cli.repo, tag: process.env.CLI_TAG }, toolsDir: process.env.TOOLS_DIR || './tools' });
       if (status !== 'ready') throw new Error('Metadata deferred; Java and resolved CLI_TAG required');
       lists[key] = list;

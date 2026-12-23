@@ -83,6 +83,7 @@ The dynamic build matrix. Each key is an Android package ID and identifies one b
   "branch":         "main",                    // required, the patches repo branch to track tags from
   "apkmirror_path": "vendor/example",          // optional, APKMirror URL slug (recommended)
   "pin_version":    "1.2.3",                   // optional, lock to this APK version
+  "apk_version_mode": "recommended",           // optional, or "experimental"
   "pin_patch_tag":  "v1.0.0",                  // optional, lock the patches release tag
   "min_sdk":        30,                        // optional, lowest Android API level the patches support
   "display_name":   "Example",                 // optional, human-readable name for README/Obtainium
@@ -180,6 +181,15 @@ When Cloudflare blocks the `/all-versions/` page (403), the downloader falls bac
 
 Without `apkmirror_path`, the APKMirror API, scraper and Playwright sources are skipped and the downloader uses only package-name sources (goopdl, APKPure, `download_urls`, and the URL cache). The slug can't be derived from the package name, so set it whenever the app is on APKMirror.
 
+#### `apk_version_mode` (optional)
+
+In the Web UI, set **Target APK version** on the app's Config entry. In JSON, set `"apk_version_mode": "experimental"` on that entry. This selects the original APK version, not the patch release; `branch` and `pin_patch_tag` still select the patch bundle. Variants of the same app can choose different modes.
+
+- **Recommended** (`"recommended"` or omitted) keeps the existing version resolution.
+- **Experimental** (`"experimental"`) selects the newest version marked experimental by at least one enabled patch and supported by every enabled patch in the verified bundles. If there is no such version, the app is skipped with a compatibility error; it never falls back to Recommended. A `pin_version` must match a shared experimental target.
+
+Use `additional_patch_repos` for secondary bundles in Experimental mode. The legacy `extra_patches` format does not participate in compatibility checks and is not supported in this mode.
+
 #### `pin_version` (optional)
 
 | | |
@@ -229,7 +239,7 @@ Keep the app's primary `repo` and `branch`, then add other bundles to the same a
 
 - List each source once. A string still means `main` (stable preferred). Use `{ "repo": "codeberg:owner/repo", "branch": "dev" }` to prefer prereleases for that source. This is a release selector, not a checkout of a Git branch. The app-level `branch` and `pin_patch_tag` still apply only to the primary repo.
 - On `config.json` pushes to `main` or `dev`, **Update patches.json from upstream repos** refreshes `patches.json` on the same branch. Selections stay under `repo → Android package ID → patch name`. Extra repos are grouped next to the primary where possible; a shared repo block only appears once. Matching toggles are preserved and new patches follow the bundle's enabled defaults. Set `true` to enable a patch or `false` to disable it, then commit `patches.json`. Use manual dispatch to refresh without editing config.
-- Each bundle must provide at least one patch for the app (a universal patch counts). The builder chooses the newest non-experimental APK version supported by every enabled patch across the bundles. Disabled and unrestricted patches add no version constraint. At least one patch must be enabled, and if all enabled patches are unrestricted, set `pin_version`. A pin must pass the same compatibility check. If there is no shared version, the app is skipped with a compatibility error instead of falling back to the primary bundle.
+- Each bundle must provide at least one patch for the app (a universal patch counts). The builder intersects the versions supported by the enabled patches across bundles, then applies the app's [`apk_version_mode`](#apk_version_mode-optional). Disabled and unrestricted patches add no version constraint. At least one patch must be enabled. If all enabled patches are unrestricted, use Recommended with an exact `pin_version`; there is no explicit experimental target. A pin must pass the same compatibility check. If there is no shared version, the app is skipped with a compatibility error instead of falling back to the primary bundle.
 - The build uses the same resolved bundle tags as the compatibility check. A new additional bundle release can trigger an app rebuild. `patch_options` still applies only to the primary bundle.
 - Use either `additional_patch_repos` or `extra_patches` for an app, not both.
 
@@ -408,7 +418,7 @@ The shared resolver reads `patches-list.json` from the exact resolved or `pin_pa
 
 Legacy structured metadata keeps its existing sync rule: new patches use an explicit upstream `default` Boolean when present, else an explicit `use` Boolean (some sources, such as SysAdminDoc/HushGram, write only `use`), otherwise `true`, existing choices survive, and patch execution uses CLI defaults with explicit exclusions. For generated metadata, new patches use upstream enabled defaults; explicit `true` and `false` choices survive sync and repo moves. Explicit `true` opt-ins are also passed with `-e` when executing these bundles. This corrects the former mismatch where a selected default-disabled patch was never enabled by the patch command. Legacy all-true selections do not acquire new diagnostic opt-ins. Explicit `compatiblePackages: null` is universal compatibility; an omitted compatibility field is malformed. Raw metadata may repeat patch names across package declarations; generated CLI metadata requires unique names. Structured target rows may explicitly use `version: null` for unrestricted compatibility; a missing version is malformed.
 
-Generated version resolution intersects compatible versions across the effective selection, preserving full names such as `12.40.1-prod.01`. Experimental targets are excluded. Universal CLI patches (no package section or `(universal)`) apply to every package. Optional version-code rows are validated without altering version names. An explicitly unrestricted patch adds no version constraint; if all selected patches are unrestricted, set an exact `pin_version`. Missing or malformed compatibility is never interpreted as unrestricted. Preflight, the release matrix, predownload and target resolution use the same selection semantics.
+Generated version resolution intersects compatible versions across the effective selection, preserving full names such as `12.40.1-prod.01`. Recommended excludes experimental targets. Experimental mode compares the regular and `--include-experimental` listings from the verified bundle; the latter includes both kinds of targets. Universal CLI patches (no package section or `(universal)`) apply to every package. Optional version-code rows are validated without altering version names. An explicitly unrestricted patch adds no version constraint; if all selected patches are unrestricted, use Recommended with an exact `pin_version`. Missing or malformed compatibility is never interpreted as unrestricted. Preflight, the release matrix, predownload and target resolution use the same selection semantics.
 
 Standalone `bash scripts/sync-patches.sh` requires Java 21 when MPP fallback is needed. The update workflow sets Java up automatically. The script resolves the configured CLI tag; the resolver downloads and verifies fallback tools lazily under `tools/metadata-artifacts/`. A failed metadata resolution preserves the app's previous selection and emits a warning.
 

@@ -42,9 +42,9 @@
  * shells out to the pure function.
  */
 
-const { patchTag, patchSlug, supportedVersions } = require('./build-plan');
+const { patchTag, patchSlug, supportedVersions, usesVerifiedTargets } = require('./build-plan');
 const fs = require('node:fs');
-const { generatedVersions, atomicWrite } = require('./patch-metadata');
+const { generatedVersions, atomicWrite, createMetadataResolver } = require('./patch-metadata');
 const { readGenerated, readSelections } = require('./patch-metadata-runtime');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
@@ -126,6 +126,7 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
     return rows;
   }
 
+  const resolveMetadata = createMetadataResolver();
   for (const [appId, entry] of Object.entries(config.patch_repos)) {
     const sourcePackage = entry.source_package || appId;
     const repo = entry.repo;
@@ -153,8 +154,8 @@ async function probe({ config, repoVersions, toolsDir = './tools', execImpl = ex
     ];
 
     try {
-      if (entry.additional_patch_repos?.length) {
-        const { versions } = await multiPlan({ appId, entry, repoVersions, cli, toolsDir, selections });
+      if (usesVerifiedTargets(entry)) {
+        const { versions } = await multiPlan({ appId, entry, repoVersions, cli, toolsDir, selections, resolveMetadata });
         rows.push({ appId, repo, tag, status: 'OK', versions, symbol: null, error: null });
         continue;
       }

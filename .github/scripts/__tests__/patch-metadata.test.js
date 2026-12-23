@@ -117,7 +117,7 @@ test('experimental-only packages cannot masquerade as unrestricted CLI output', 
   const prefix = 'Index: 0\nName: Experimental\nDescription: test\nEnabled: true\nCompatible packages:\n\tPackage name: com.example.app';
   const stable = parseListPatches(prefix);
   const all = parseListPatches(prefix + '\n\tCompatible versions:\n\t\t99.0');
-  expect(reconcileExperimental(stable, all).patches[0].compatiblePackages[0]).toMatchObject({ unrestricted: false, targets: [] });
+  expect(reconcileExperimental(stable, all).patches[0].compatiblePackages[0]).toMatchObject({ unrestricted: false, targets: [{ version: '99.0', isExperimental: true }] });
   expect(() => reconcileExperimental(stable, { patches: [] })).toThrow();
 });
 test('unknown fields inside options are malformed, even if Key and Type exist', () => {

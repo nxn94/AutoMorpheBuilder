@@ -34,7 +34,7 @@ rm -f "$RESULTS_DIR"/*.txt "$RESULTS_DIR"/*.failed 2>/dev/null || true
 resolve_version_for() {
   local pkg="$1"
   local pin slug repo generated_versions
-  if [ "$(app_config "$pkg" '(.additional_patch_repos // []) | length > 0')" = true ]; then
+  if uses_verified_targets "$pkg"; then
     jq -er --arg pkg "$pkg" '.[$pkg][0] | strings | select(length > 0)' "$TOOLS_DIR/supported-versions.json"
     return $?
   fi

@@ -66,6 +66,7 @@ const KNOWN_APP_KEYS = new Set([
   'branch',
   'apkmirror_path',
   'pin_version',
+  'apk_version_mode',
   'pin_patch_tag',
   'min_sdk',
   'display_name',
@@ -385,6 +386,13 @@ function validateConfig(config) {
           `"publisher-slug/package-slug" (no slashes beyond the ` +
           `separator, no whitespace).`,
       });
+    }
+
+    if ('apk_version_mode' in entry && !['recommended', 'experimental'].includes(entry.apk_version_mode)) {
+      issues.push({ level: 'error', appId, message: 'apk_version_mode must be recommended or experimental.' });
+    }
+    if (entry.apk_version_mode === 'experimental' && 'extra_patches' in entry) {
+      issues.push({ level: 'error', appId, message: 'apk_version_mode experimental requires additional_patch_repos instead of extra_patches.' });
     }
 
     // pin_version

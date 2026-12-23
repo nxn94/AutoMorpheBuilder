@@ -7,6 +7,22 @@ const config = { patch_repos: { 'com.example.app': { repo: 'owner/repo', name: '
 const versions = { 'com.example.app': 'v1' };
 const patch = (name, use, targets, unrestricted = false) => ({ name, use, compatiblePackages: [{ packageName: 'com.example.app', targets, unrestricted }] });
 const list = { generated: true, patches: [patch('Default', true, [{ version: '12.40.1-prod.01' }, { version: '12.39.0-prod.01' }]), patch('Opt-in', false, [{ version: '12.39.0-prod.01' }]), patch('Unrestricted', true, [], true)] };
+test('experimental mode intersects bundle support and never falls back to recommended', () => {
+  const { commonVersions, reconcileExperimental } = require('../patch-metadata');
+  const app = 'com.example.app';
+  const targets = (...values) => values.map(version => ({ version }));
+  const source = (repo, stable, all) => ({ repo, list: reconcileExperimental(
+    { generated: true, patches: [patch(repo, true, targets(...stable))] },
+    { generated: true, patches: [patch(repo, true, targets(...all))] },
+  ) });
+  const first = source('first', ['1.0'], ['1.0', '2.0', '3.0']);
+  const second = source('second', ['1.0', '2.0'], ['1.0', '2.0']);
+  expect(commonVersions([first, second], app)).toEqual(['1.0']);
+  expect(commonVersions([first, second], app, '', 'experimental')).toEqual(['2.0']);
+  expect(commonVersions([first, second], app, '2.0', 'experimental')).toEqual(['2.0']);
+  expect(() => commonVersions([first, second], app, '1.0', 'experimental')).toThrow(/experimental/i);
+  expect(() => commonVersions([second], app, '', 'experimental')).toThrow(/experimental/i);
+});
 test('missing metadata preflight is explicitly deferred, never unsupported', async () => {
   const resolveMetadata = jest.fn(async () => ({ status: 'deferred', provenance: 'mpp', list: null }));
   const result = await preflight({ config, repoVersions: versions, resolveMetadata });
@@ -72,6 +88,26 @@ describe('honor_patch_opt_ins on structured lists', () => {
 });
 test('shared version token extractor keeps complete suffixes', () => {
   expect(supportedVersions('INFO: Most common compatible versions:\n12.40.1-prod.01 (3 patches)\n12.39.0-prod.01 (2 patches)')).toEqual(['12.40.1-prod.01', '12.39.0-prod.01']);
+});
+
+test('probe independently opts an experimental variant into verified bundle planning', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { probe } = require('../compat-probe');
+  const { multiSourcePlan } = require('../multi-source-patches');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'experimental-probe-'));
+  const original = 'com.example.app';
+  const variant = 'com.example.app.alt';
+  const entry = config.patch_repos[original];
+  const cfg = { patch_repos: { [original]: entry, [variant]: { ...entry, name: 'alt', source_package: original, apk_version_mode: 'experimental' } } };
+  const metadata = { generated: true, patches: [patch('Default', true, [{ version: '1.0' }, { version: '2.0', isExperimental: true }])] };
+  try {
+    for (const file of ['morphe-desktop.jar', 'owner-repo.mpp']) fs.writeFileSync(path.join(tmp, file), 'placeholder');
+    const resolveMetadata = jest.fn(async () => ({ status: 'ready', list: metadata }));
+    const rows = await probe({ config: cfg, repoVersions: { 'owner/repo': 'v1' }, toolsDir: tmp,
+      execImpl: async () => ({ stdout: '1.0' }), multiPlan: (options) => multiSourcePlan({ ...options, resolveMetadata }) });
+    expect(rows.map(({ versions: supported }) => supported)).toEqual([['1.0'], ['2.0']]);
+    expect(resolveMetadata).toHaveBeenCalledWith(expect.objectContaining({ bundleOnly: true, includeExperimental: true }));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test('probe uses generated selection intersection instead of CLI default counts', async () => {

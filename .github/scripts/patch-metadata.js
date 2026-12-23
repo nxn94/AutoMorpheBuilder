@@ -180,7 +180,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
   async function resolve(options) {
     const { repo, tag, cli } = options;
     if (!tag) throw new Error(`No resolved tag for ${repo}`);
-    const key = JSON.stringify([repo, tag, cli, options.mppPath, options.jarPath, options.bundleOnly, options.outputMpp]);
+    const key = JSON.stringify([repo, tag, cli, options.mppPath, options.jarPath, options.bundleOnly, options.outputMpp, options.includeExperimental]);
     if (!results.has(key)) results.set(key, (async () => {
       const source = parsePatchSource(repo);
       if (source.host !== 'github') {
@@ -228,7 +228,7 @@ function createMetadataResolver({ fetchImpl = fetch, derive = deriveMetadata, re
   return resolve;
 }
 
-async function deriveMetadata({ repo, tag, cli, release, request, requestAsset = (asset, options) => request(asset.browser_download_url, options), toolsDir = './tools', mppPath, jarPath, outputMpp,
+async function deriveMetadata({ repo, tag, cli, release, request, requestAsset = (asset, options) => request(asset.browser_download_url, options), toolsDir = './tools', mppPath, jarPath, outputMpp, includeExperimental = false,
   execImpl = require('node:util').promisify(require('node:child_process').execFile) }) {
   const fs = require('node:fs');
   const path = require('node:path');
@@ -272,9 +272,9 @@ async function deriveMetadata({ repo, tag, cli, release, request, requestAsset =
     }
     const stable = await listing();
     // CLI display drops experimental targets and then prints an empty target
-    // set exactly like unrestricted compatibility. Consult -x only to remove
-    // that ambiguity; its extra versions are never enabled or selected.
-    const list = stable.patches.some((p) => p.compatiblePackages.some((c) => c.unrestricted))
+    // set exactly like unrestricted compatibility. Consult -x to distinguish
+    // those cases or when the app explicitly requests experimental targets.
+    const list = includeExperimental || stable.patches.some((p) => p.compatiblePackages.some((c) => c.unrestricted))
       ? reconcileExperimental(stable, await listing(['-x'])) : stable;
     if (outputMpp) fs.copyFileSync(mpp, outputMpp);
     return list;
@@ -304,7 +304,9 @@ function reconcileExperimental(stable, all) {
         && c.targets.every((t) => full.targets.some((v) => v.version === t.version)));
       if (index < 0) throw new Error(`Inconsistent CLI metadata output for ${patch.name} on ${c.packageName}`);
       const [full] = remaining.splice(index, 1);
-      return c.unrestricted && !full.unrestricted ? { ...c, unrestricted: false } : c;
+      return { ...c, ...(c.unrestricted && !full.unrestricted ? { unrestricted: false } : {}),
+        targets: [...c.targets, ...full.targets.filter((t) => !c.targets.some((v) => v.version === t.version))
+          .map((t) => ({ ...t, isExperimental: true }))] };
     }) };
   }) };
 }
@@ -340,7 +342,9 @@ function generatedVersions(list, appId, choices = {}, pin = '') {
   return [...new Set(restricted.reduce((a, b) => a.filter((v) => b.includes(v))))]
     .sort(compareVersionsDesc);
 }
-function commonVersions(sources, appId, pin = '') {
+function commonVersions(sources, appId, pin = '', mode = 'recommended') {
+  const experimental = mode === 'experimental';
+  const experimentalTargets = new Set();
   let candidates = pin ? [pin] : null;
   let enabled = false;
   if (pin && !VERSION.test(pin)) throw new Error(`Invalid pinned version ${pin}`);
@@ -357,16 +361,26 @@ function commonVersions(sources, appId, pin = '') {
       // We do not know the APK's form factor until download, so require a version common to its declared variants.
       for (const compat of (exact.length ? exact : matches)) {
         if (compat.unrestricted) continue;
-        const versions = new Set(compat.targets.filter((t) => !t.isExperimental && VERSION.test(t.version)).map((t) => t.version));
+        const versions = new Set();
+        for (const target of compat.targets) {
+          if (!VERSION.test(target.version) || (!experimental && target.isExperimental)) continue;
+          if (target.isExperimental) experimentalTargets.add(target.version);
+          versions.add(target.version);
+        }
         candidates = candidates === null ? [...versions] : candidates.filter((v) => versions.has(v));
         if (!candidates.length) {
           throw new Error(pin ? `Pinned version ${pin} is incompatible with ${repo}: ${patch.name}`
-            : `No common compatible APK version for ${appId}; constraints conflict at ${repo}: ${patch.name}`);
+            : `No common compatible ${experimental ? 'experimental ' : ''}APK version for ${appId}; constraints conflict at ${repo}: ${patch.name}`);
         }
       }
     }
   }
   if (!enabled) throw new Error(`No enabled patches for ${appId}`);
+  if (experimental) {
+    candidates = (candidates || []).filter((version) => experimentalTargets.has(version));
+    if (!candidates.length) throw new Error(pin ? `Pinned version ${pin} is not a shared experimental APK target for ${appId}`
+      : `No common compatible experimental APK version for ${appId}`);
+  }
   if (candidates === null) throw new Error(`All enabled patches for ${appId} are unrestricted; set pin_version`);
   return candidates.sort(compareVersionsDesc);
 }
