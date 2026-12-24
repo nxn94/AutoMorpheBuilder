@@ -1,6 +1,6 @@
 'use strict';
 jest.mock('../apkmirror-pacing', () => ({ withApkmirrorPacing: jest.fn((fn) => fn({ cooldown: async () => {} })) }), { virtual: true });
-const cheerio = require('cheerio');
+const cheerio = require('../../../src/download/html');
 const { openApkmirror, navigateApkmirror, extractVersionCode } = require('../apkmirror-browser');
 
 test('uses full Chromium and warms the same session without a mismatched Firefox UA', async () => {

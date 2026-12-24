@@ -354,15 +354,7 @@ describe('download() fallback chain', () => {
     const resultOfCopy = childProcess.spawnSync('cp', [cachedFixture, target], { encoding: 'utf8' });
     expect(resultOfCopy.status).toBe(0);
 
-    const cachedSpawn = jest.fn((cmd, args, opts) => {
-      // Mimic curl -o <target>: copy the fixture into place, then fire
-      // the close event with exit code 0 so downloadWithUrl proceeds.
-      fs.copyFileSync(cachedFixture, target);
-      const child = childProcess.spawn('true', [], { ...opts });
-      // childProcess.spawn's return is a ChildProcess; we don't need its
-      // stdout/stderr here because downloadWithUrl only watches 'close'.
-      return child;
-    });
+    const cachedSpawn = jest.fn((_cmd, _args, opts) => childProcess.spawn('cat', ['--', cachedFixture], opts));
 
     const result = await download(PKG, VER, apksDir, {
       spawnImpl: cachedSpawn,
@@ -388,7 +380,6 @@ describe('download() fallback chain', () => {
     fs.mkdirSync(cacheDir, { recursive: true });
     fs.writeFileSync(path.join(cacheDir, `${VER}.json`), JSON.stringify({ url: fixtureUrl('placeholder.apk'), source: 'cached-source', downloads: 0, lastWorkingAt: '2025-01-01T00:00:00Z' }));
     global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200 }));
-    const target = path.join(apksDir, `${PKG}_${VER}.apk`);
     const spawnImpl = jest.fn((_cmd, args, options) => {
       const child = new EventEmitter();
       child.stderr = new EventEmitter();
@@ -396,7 +387,7 @@ describe('download() fallback chain', () => {
         options.signal.addEventListener('abort', () => child.emit('error', options.signal.reason));
       } else {
         setImmediate(() => {
-          fs.copyFileSync(path.join(fixtureRoot, 'apk-metadata', 'placeholder.apk'), target);
+          fs.writeFileSync(options.stdio[1], fs.readFileSync(path.join(fixtureRoot, 'apk-metadata', 'placeholder.apk')));
           child.emit('close', 0);
         });
       }

@@ -24,11 +24,11 @@ let fetched;
 let errors;
 
 // Fake curl: writes the placeholder APK and remembers which URL it came from.
-function spawnImpl(_cmd, args) {
+function spawnImpl(_cmd, args, { stdio }) {
   const child = new EventEmitter();
   child.stderr = new EventEmitter();
   fetched.push(args.at(-1));
-  setImmediate(() => { fs.copyFileSync(placeholder, args[args.indexOf('-o') + 1]); child.emit('close', 0); });
+  setImmediate(() => { fs.writeFileSync(stdio[1], fs.readFileSync(placeholder)); child.emit('close', 0); });
   return child;
 }
 // Fake aapt: the right package and version.

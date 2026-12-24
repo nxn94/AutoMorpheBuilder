@@ -109,13 +109,12 @@ async function fakeFetch(url, init = {}) {
   }
 }
 
-function spawnImpl(_cmd, args) {
+function spawnImpl(_cmd, args, { stdio }) {
   const child = new EventEmitter();
   child.stderr = new EventEmitter();
   fetched.push(args.at(-1));
-  const out = args[args.indexOf('-o') + 1];
   setImmediate(() => {
-    fs.copyFileSync(placeholder, out);
+    fs.writeFileSync(stdio[1], fs.readFileSync(placeholder));
     child.emit('close', 0);
   });
   return child;

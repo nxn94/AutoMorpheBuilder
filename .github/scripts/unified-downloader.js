@@ -17,7 +17,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFile, spawn } = require("child_process");
 const { chromium } = require("playwright");
-const cheerio = require('cheerio');
+const htmlParser = require('../../src/download/html');
 const { downloadWithGoopdl } = require('./goopdl-downloader');
 const { openApkmirror, navigateApkmirror, extractVersionCode } = require('./apkmirror-browser');
 const { ABI_MISMATCH, validateDownloadedApkAbi } = require('./apk-abi-validator');
@@ -160,7 +160,7 @@ async function resolveApkmirrorReleaseSlug(apkmirrorPath, version, opts = {}) {
   // HTML path. Either transport may still be blocked by the runner's IP.
   const page = opts.page;
   const fetchImpl = opts.fetchImpl || apkmirrorFetch;
-  const cheerioImpl = opts.cheerioImpl || cheerio;
+  const cheerioImpl = opts.cheerioImpl || htmlParser;
 
   const listUrl = `https://www.apkmirror.com/apk/${apkmirrorPath}/all-versions/`;
   // Selector tail suffixes, ordered exact → rc0..rc9 → beta → alpha.
@@ -382,11 +382,13 @@ async function verifyUrl(url) {
  * @returns {Promise<string>}
  */
 async function fetchApkpureVersionListing(packageId, fetchImpl = fetch, signal) {
-  const apiUrl = `https://api.pureapk.com/m/v3/cms/app_version?hl=en-US&package_name=${encodeURIComponent(packageId)}`;
-  // codeql[js/file-access-to-http] reason: apiUrl is the public APKPure
-  // protobuf endpoint; only the response text is returned, never
-  // written to disk.
-  const response = await fetchImpl(apiUrl, {
+  if (typeof packageId !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageId)) {
+    throw new Error('Invalid APKPure package ID');
+  }
+  const apiUrl = new URL('https://api.pureapk.com/m/v3/cms/app_version?hl=en-US');
+  apiUrl.searchParams.set('package_name', packageId);
+  const response = await fetchImpl(apiUrl.href, {
+    redirect: 'error',
     signal: signal ? AbortSignal.any([AbortSignal.timeout(TIMEOUTS.sourceResolve), signal]) : AbortSignal.timeout(TIMEOUTS.sourceResolve),
     headers: {
       'User-Agent': 'Mozilla/5.0',
@@ -712,81 +714,53 @@ async function downloadWithUrl(url, outputDir, packageId, version, opts = {}) {
     // Restrict initial requests and redirects to HTTPS; terminate options
     // explicitly so no cached value can become a curl upload/config flag.
     try {
-      const result = await new Promise((resolve, reject) => {
-        const userAgentArgs = opts.userAgent ? ['-A', opts.userAgent] : [];
-        const curl = spawnImpl('curl', ['-sS', ...userAgentArgs, '-L', '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '20', '--max-time', '180', '-o', outputPath, '-w', '%{http_code}', '--fail', '--', safeUrl], ...(opts.signal ? [{ signal: opts.signal }] : []));
-
-        curl.on('error', reject);
-        let stderr = '';
-
-        curl.stderr.on('data', (data) => {
-          stderr += data.toString();
-        });
-
-        curl.on('close', (code) => {
-          if (code !== 0) {
-            reject(new Error(`curl failed: ${stderr.trim()}`));
-            return;
-          }
-
-          // Validate downloaded file
-          if (!fs.existsSync(outputPath)) {
-            reject(new Error('Downloaded file not found'));
-            return;
-          }
-
-          const stats = fs.statSync(outputPath);
-          if (stats.size < 10000) { // Less than 10KB is probably an error
-            reject(new Error(`Downloaded file too small: ${stats.size} bytes`));
-            return;
-          }
-
-          // Validate APK version. Skip the aapt check for split packages
-          // (zip-of-zips — aapt can't parse them). The post-merge verifier
-          // in download-supported-apk.js re-checks the inner base.apk.
-          // Content-based detection is required: the downloader hardcodes
-          // the saved filename to `${packageId}_${version}.apk`,
-          // extension-based detection would miss every split-package URL.
-          const isSplitPackage = detectApkShape(outputPath, limits) === 'bundle';
-          let validation = { valid: true, actualVersion: version };
-          if (!isSplitPackage) {
-            validation = validateApkVersion(outputPath, version, { execFileSyncImpl: opts.execFileSyncImpl, timeoutMs: opts.timeoutMs });
-            if (!validation.valid) {
-              // Cleanup-on-failure: same TOCTOU rationale as the
-              // unlinkSync below.
-              try { fs.unlinkSync(outputPath); } catch { /* best-effort */ }
-              reject(new Error(`VERSION MISMATCH: expected ${version}, got ${validation.actualVersion}${validation.error ? ` (${validation.error})` : ''}`));
-              return;
-            }
-          } else {
-            console.error(`[download-url] Split package detected — skipping aapt version check (caller validates inner base.apk)`);
-          }
-
-          // Validate ABI composition. The validator is bundle-aware
-          // (apk-abi-validator.js): it extracts inner .apk files for
-          // XAPK/APKM/APKS and checks each one for lib/<arch>/*.so.
-          try {
-            validateDownloadedApkAbi(outputPath, preferredArchForUrl, limits);
-          } catch (e) {
-            // Cleanup-on-failure: same rationale as VERSION MISMATCH.
-            try { fs.unlinkSync(outputPath); } catch { /* best-effort */ }
-            reject(e);
-            return;
-          }
-
-          console.error(`[download-url] Downloaded and validated: ${outputPath} (${stats.size} bytes)`);
-          resolve({
-            success: true,
-            path: outputPath,
-            filename,
-            version: validation.actualVersion,
-            source: 'direct-url',
-            url
+      // The local path belongs to Node's filesystem, not curl's request
+      // arguments. Give curl a write-only stdout and no stdin.
+      const fd = fs.openSync(outputPath, 'w');
+      try {
+        await new Promise((resolve, reject) => {
+          const userAgentArgs = opts.userAgent ? ['-A', opts.userAgent] : [];
+          const curl = spawnImpl('curl', ['-q', '-sS', ...userAgentArgs, '-L', '--globoff', '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '20', '--max-time', '180', '--fail', '--', safeUrl], {
+            stdio: ['ignore', fd, 'pipe'], signal: opts.signal,
+          });
+          curl.on('error', reject);
+          let stderr = '';
+          curl.stderr.on('data', (data) => { stderr += data.toString(); });
+          curl.on('close', (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`curl failed: ${stderr.trim()}`));
           });
         });
-      });
+      } catch (error) {
+        try { fs.unlinkSync(outputPath); } catch { /* best-effort */ }
+        throw error;
+      } finally {
+        fs.closeSync(fd);
+      }
 
-      return result;
+      try {
+        const stats = fs.statSync(outputPath);
+        if (stats.size < 10000) throw new Error(`Downloaded file too small: ${stats.size} bytes`);
+
+        // Detect bundles by content, not the .apk extension. aapt can't
+        // parse them; download-supported-apk.js validates the inner APK.
+        let actualVersion = version;
+        if (detectApkShape(outputPath, limits) === 'bundle') {
+          console.error(`[download-url] Split package detected — skipping aapt version check (caller validates inner base.apk)`);
+        } else {
+          const validation = validateApkVersion(outputPath, version, { execFileSyncImpl: opts.execFileSyncImpl, timeoutMs: opts.timeoutMs });
+          if (!validation.valid) {
+            throw new Error(`VERSION MISMATCH: expected ${version}, got ${validation.actualVersion}${validation.error ? ` (${validation.error})` : ''}`);
+          }
+          actualVersion = validation.actualVersion;
+        }
+        validateDownloadedApkAbi(outputPath, preferredArchForUrl, limits);
+        console.error(`[download-url] Downloaded and validated: ${outputPath} (${stats.size} bytes)`);
+        return { success: true, path: outputPath, filename, version: actualVersion, source: 'direct-url', url };
+      } catch (error) {
+        try { fs.unlinkSync(outputPath); } catch { /* best-effort */ }
+        throw error;
+      }
     } catch (err) {
       if ((err.message && err.message.includes('VERSION MISMATCH')) || err.code === ABI_MISMATCH) {
         // A wrong version or architecture won't fix itself — break early
@@ -1221,14 +1195,14 @@ async function downloadViaPlaywright(apkmirrorPath, version, outputDir) {
     const page1Url = await resolveApkmirrorReleaseSlug(apkmirrorPath, version, { page });
     console.error(`[apkmirror-pw] Page 1: ${page1Url}`);
     await navigateApkmirror(page, page1Url);
-    const $1 = cheerio.load(await page.content());
+    const $1 = htmlParser.load(await page.content());
     const variantHref = selectVariant($1, priorities);
 
     // Page 2: Variant page → find download button
     const page2Url = `https://www.apkmirror.com${variantHref}`;
     console.error(`[apkmirror-pw] Page 2: ${page2Url}`);
     await navigateApkmirror(page, page2Url);
-    const $2 = cheerio.load(await page.content());
+    const $2 = htmlParser.load(await page.content());
     const dlButtonHref = $2('a.downloadButton[href]').attr('href');
     if (!dlButtonHref) throw new Error('Download button not found on APKMirror variant page');
 
@@ -1259,7 +1233,7 @@ async function downloadViaPlaywright(apkmirrorPath, version, outputDir) {
     // The actual download trigger is the #download-link element (not the
     // generic `a[data-google-interstitial="false"]` selector which matches
     // ~96 unrelated sidebar nav links on the same page).
-    const $3 = cheerio.load(await page.content());
+    const $3 = htmlParser.load(await page.content());
     const finalHref = $3('#download-link[href]').attr('href');
     if (!finalHref) {
       // Fall back to the page-2 download button (the same link, but page 3
@@ -1395,9 +1369,9 @@ async function resolveGooglePlayVersionCodeViaApkmirror(packageId, version, arch
     await navigateApkmirror(page, releaseUrl);
     // Only explicit architecture matches provide Play codes, not universal fallbacks.
     const priorities = buildVariantPriorities(arch).filter(p => p.arch === arch);
-    const variant = selectVariant(cheerio.load(await page.content()), priorities);
+    const variant = selectVariant(htmlParser.load(await page.content()), priorities);
     await navigateApkmirror(page, new URL(variant, 'https://www.apkmirror.com').href);
-    return extractVersionCode(cheerio.load(await page.content()), packageId, version);
+    return extractVersionCode(htmlParser.load(await page.content()), packageId, version);
   } finally {
     await browser.close();
   }
@@ -1443,7 +1417,7 @@ async function resolveApkmirrorUrlViaCurl(apkmirrorPath, version, priorities) {
   console.error(`[apkmirror-scraper] Page 1 (curl): ${page1Url}`);
   const resp1 = await apkmirrorFetch(page1Url);
   let cookies = collectCookies(resp1);
-  const $1 = cheerio.load(await resp1.text());
+  const $1 = htmlParser.load(await resp1.text());
 
   const variantHref = selectVariant($1, priorities);
 
@@ -1452,7 +1426,7 @@ async function resolveApkmirrorUrlViaCurl(apkmirrorPath, version, priorities) {
   console.error(`[apkmirror-scraper] Page 2 (curl): ${page2Url}`);
   const resp2 = await apkmirrorFetch(page2Url, cookies, page1Url);
   cookies = collectCookies(resp2, cookies);
-  const $2 = cheerio.load(await resp2.text());
+  const $2 = htmlParser.load(await resp2.text());
 
   const downloadButtonHref = $2('a.downloadButton[href]').attr('href');
   if (!downloadButtonHref) {
@@ -1464,7 +1438,7 @@ async function resolveApkmirrorUrlViaCurl(apkmirrorPath, version, priorities) {
   console.error(`[apkmirror-scraper] Page 3 (curl): ${page3Url}`);
   const resp3 = await apkmirrorFetch(page3Url, cookies, page2Url);
   collectCookies(resp3, cookies);
-  const $3 = cheerio.load(await resp3.text());
+  const $3 = htmlParser.load(await resp3.text());
 
   const finalHref =
     $3('a[data-google-interstitial="false"][href]').attr('href') ||
@@ -1499,7 +1473,7 @@ async function resolveApkmirrorUrlViaPlaywright(apkmirrorPath, version, prioriti
     console.error(`[apkmirror-scraper] Page 1 (PW): ${page1Url}`);
     await navigateApkmirror(page, page1Url);
     const html1 = await page.content();
-    const $1 = cheerio.load(html1);
+    const $1 = htmlParser.load(html1);
     const variantHref = selectVariant($1, priorities);
 
     // Page 2: Variant page
@@ -1507,7 +1481,7 @@ async function resolveApkmirrorUrlViaPlaywright(apkmirrorPath, version, prioriti
     console.error(`[apkmirror-scraper] Page 2 (PW): ${page2Url}`);
     await navigateApkmirror(page, page2Url);
     const html2 = await page.content();
-    const $2 = cheerio.load(html2);
+    const $2 = htmlParser.load(html2);
     const downloadButtonHref = $2('a.downloadButton[href]').attr('href');
     if (!downloadButtonHref) throw new Error('Download button not found on APKMirror variant page');
 
@@ -1518,7 +1492,7 @@ async function resolveApkmirrorUrlViaPlaywright(apkmirrorPath, version, prioriti
     console.error(`[apkmirror-scraper] Page 3 (PW): ${page3Url}`);
     await navigateApkmirror(page, page3Url);
     const html3 = await page.content();
-    const $3 = cheerio.load(html3);
+    const $3 = htmlParser.load(html3);
     const finalHref =
       $3('#download-link[href]').attr('href') ||
       $3('a[rel=nofollow][href*="download.php"]').attr('href');
