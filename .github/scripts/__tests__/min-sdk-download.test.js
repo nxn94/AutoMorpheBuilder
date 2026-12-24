@@ -40,14 +40,13 @@ let codeByUrl;
 let errors;
 
 // Fake curl: writes the placeholder APK and remembers which URL it came from.
-function spawnImpl(_cmd, args) {
+function spawnImpl(_cmd, args, { stdio }) {
   const child = new EventEmitter();
   child.stderr = new EventEmitter();
   const url = args.at(-1);
-  const out = args[args.indexOf('-o') + 1];
   fetched.push(url);
   setImmediate(() => {
-    fs.copyFileSync(placeholder, out);
+    fs.writeFileSync(stdio[1], fs.readFileSync(placeholder));
     current = sdkByUrl[url];
     currentCode = codeByUrl[url] || 1;
     child.emit('close', 0);
@@ -241,11 +240,11 @@ test('a variant download cut off by the time limit leaves no partial file behind
   sdkByUrl[SMALL] = 28;
   const target = path.join(outDir, `${PKG}_${VER}.apk`);
   const spawnAbort = (cmd, args, spawnOptions) => {
-    if (args.at(-1) === SMALL) return spawnImpl(cmd, args);
+    if (args.at(-1) === SMALL) return spawnImpl(cmd, args, spawnOptions);
     const child = new EventEmitter();
     child.stderr = new EventEmitter();
     fetched.push(args.at(-1));
-    fs.writeFileSync(target, 'partial');
+    fs.writeFileSync(spawnOptions.stdio[1], 'partial');
     spawnOptions.signal.addEventListener('abort', () => child.emit('error', spawnOptions.signal.reason));
     return child;
   };

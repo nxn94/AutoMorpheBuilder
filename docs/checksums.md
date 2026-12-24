@@ -68,7 +68,10 @@ keytool -list -v -keystore <path-to-keystore.p12> -storetype PKCS12 \
 `downloadWithUrl` accepts only parsed HTTPS URLs without embedded credentials.
 Curl receives the canonical URL after `--`, and both `--proto` and
 `--proto-redir` restrict transfers to HTTPS. Cache/config strings cannot become
-curl options, local-file downloads, or redirects to non-HTTPS protocols. Local
+curl options, local-file downloads, or redirects to non-HTTPS protocols. Node
+opens the destination and passes its write-only descriptor as curl's stdout;
+the local path is not a curl argument. APKPure version lookups send only a
+validated package ID to the fixed HTTPS endpoint and reject redirects. Local
 fixture tests use HTTPS identifiers with an isolated subprocess copy adapter;
 production does not have a file-scheme bypass. APK version and ABI validation
 remain mandatory after transfer.

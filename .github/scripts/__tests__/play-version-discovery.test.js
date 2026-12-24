@@ -62,6 +62,7 @@ test("uses APKPure's build number when APKMirror has no mapping", async () => {
   await expect(resolveGooglePlayVersionCode('com.unknown.app', '1.2.3', 'arm64-v8a')).resolves.toBe(455);
   expect(openApkmirror).not.toHaveBeenCalled();
   expect(fetchSpy.mock.calls[0][0]).toBe('https://api.pureapk.com/m/v3/cms/app_version?hl=en-US&package_name=com.unknown.app');
+  expect(fetchSpy.mock.calls[0][1].redirect).toBe('error');
 });
 
 test("uses APKPure's build number when APKMirror is blocked", async () => {

@@ -12,7 +12,7 @@ const {
   resolveApkmirrorReleaseSlug,
 } = require('../unified-downloader');
 
-const cheerio = require('cheerio');
+const cheerio = require('../../../src/download/html');
 
 describe('buildReleasePageUrl', () => {
   test('constructs correct URL with slug prefix', () => {

@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const cheerio = require('cheerio');
+const cheerio = require('../../../src/download/html');
 const {
   buildVariantPriorities,
   selectVariant,
