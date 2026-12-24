@@ -51,14 +51,13 @@ let errors;
 let listingFetches;
 
 // Fake curl: writes the placeholder APK and remembers which URL it came from.
-function spawnImpl(_cmd, args) {
+function spawnImpl(_cmd, args, { stdio }) {
   const child = new EventEmitter();
   child.stderr = new EventEmitter();
   const url = args.at(-1);
-  const out = args[args.indexOf('-o') + 1];
   fetched.push(url);
   setImmediate(() => {
-    fs.copyFileSync(placeholder, out);
+    fs.writeFileSync(stdio[1], fs.readFileSync(placeholder));
     mockCurrent = url;
     child.emit('close', 0);
   });
@@ -166,9 +165,9 @@ test('a cached APKPure URL for another architecture is dropped and not downloade
 
 test('other download failures are still retried', async () => {
   let calls = 0;
-  const flaky = (cmd, args) => {
+  const flaky = (cmd, args, options) => {
     calls++;
-    if (calls > 1) return spawnImpl(cmd, args);
+    if (calls > 1) return spawnImpl(cmd, args, options);
     const child = new EventEmitter();
     child.stderr = new EventEmitter();
     fetched.push(args.at(-1));

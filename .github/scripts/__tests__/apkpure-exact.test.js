@@ -66,7 +66,12 @@ test('bundle then single APK per build number', () => {
 test('curl sends a User-Agent only when asked', async () => {
   const argsFor = async (extra) => {
     const spawnImpl = jest.fn(() => { throw new Error('stop'); });
-    await expect(downloadWithUrl('https://example.test/a.apk', '/unused', 'com.app', '1.2', { spawnImpl, sleepImpl: async () => {}, ...extra })).rejects.toThrow('stop');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'curl-argv-'));
+    try {
+      await expect(downloadWithUrl('https://example.test/a.apk', dir, 'com.app', '1.2', { spawnImpl, sleepImpl: async () => {}, ...extra })).rejects.toThrow('stop');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
     return spawnImpl.mock.calls[0][1];
   };
   expect(await argsFor({})).not.toContain('-A');

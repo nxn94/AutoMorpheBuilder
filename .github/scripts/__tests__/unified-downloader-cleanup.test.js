@@ -45,7 +45,7 @@ const spawn = jest.fn((file, args, ...rest) => {
     // Keep real subprocess/file I/O while avoiding network and production
     // file:// support: the HTTPS fixture URL identifies a local copy source.
     const source = decodeURIComponent(new URL(args.at(-1)).pathname.slice(1));
-    return childProcess.spawn('cp', [source, args[args.indexOf('-o') + 1]], ...rest);
+    return childProcess.spawn('cat', ['--', source], ...rest);
   }
   return childProcess.spawn(file, args, ...rest);
 });

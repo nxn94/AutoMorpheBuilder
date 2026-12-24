@@ -1,6 +1,6 @@
 'use strict';
 
-const cheerio = require('cheerio');
+const cheerio = require('../html');
 const { buildVariantPriorities, selectVariant, minAndroid } = require('../variant');
 
 function makeRowHtml(row) {
